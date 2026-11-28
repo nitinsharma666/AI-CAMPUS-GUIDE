@@ -210,8 +210,20 @@ Deno.serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "https://mtwlyixmnaaeccifeiee.supabase.co";
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_ANON_KEY") || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10d2x5aXhtbmFhZWNjaWZlaWVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0NTczMzAsImV4cCI6MjEwNzAzMzMzMH0.zBZgXO9mRafJjqzqN0N6b-zpCq4toSLXCaHnOfTR2yQ";
 
-    // 1. Optional Time-Limited Text Knowledge Retrieval (fails fast and gracefully)
-    if (latestUserTurn && latestUserTurn.trim().length >= 2) {
+    // 1. High-Speed Intent Checking: Skip slow database RPC for conversational messages
+    const queryLower = (latestUserTurn || "").toLowerCase().trim();
+    const isGreeting = /^(?:hi|hello|hey|namaste|kem cho|good\s+(?:morning|afternoon|evening)|wassup|yo|hola|greetings)\b/i.test(queryLower) || /^(?:hi|hello|hey)\b/i.test(queryLower);
+    const isGeneralCapability = /^(?:what\s+can\s+you\s+(?:do|help|assist)|who\s+are\s+you|help\s+me|kya\s+krr\s+sakte\s+ho|kya\s+kar\s+sakte\s+ho|what\s+are\s+your\s+features|features)\b/i.test(queryLower);
+    const isStudentIdentity = /\b(?:who\s+am\s+i|mera\s+naam|my\s+name|my\s+roll|mera\s+roll|my\s+section|mera\s+section|my\s+profile|meri\s+details)\b/i.test(queryLower);
+    const isConversationalAck = /^(?:ok|okay|thank\s+you|thanks|thx|shukriya|dhanyawad|got\s+it|theek\s+hai|cool|great|awesome|nice|haan|nahi|ha|bye|see\s+you)\b/i.test(queryLower);
+    const isWorkflowQuery = /\b(?:apply\s+for\s+leave|leave\s+application|leave\s+lena\s+hai|chhutti\s+chahiye|sick\s+leave|casual\s+leave|home\s+leave|fan\s+not\s+working|fan\s+is\s+not\s+working|ac\s+not\s+working|light\s+not\s+working|room\s+cleaning|bathroom\s+cleaning|washroom|water\s+leakage|my\s+requests)\b/i.test(queryLower);
+    const isDateOrDayInquiry = /\b(?:today|todays|today\'s|aaj|current\s+date|current\s+day|what\s+date|which\s+day|kal|tomorrow|yesterday|date\s+today|day\s+today|time\s+now|current\s+time|calendar|convocation|founder\'?s?\s*day|event|events|holiday|holidays|chhutti|vacation|exam|exams|mid\s*sem|mid\s*term|end\s*sem|end\s*term)\b/i.test(queryLower) || queryLower.includes('kal') || queryLower.includes('aaj');
+    const isMakerInquiry = /\b(?:maker|created\s+you|built\s+you|developed\s+you|who\s+are\s+you|kiska\s+project|kisne\s+banaya|nitin|sharma)\b/i.test(queryLower);
+
+    const skipKnowledgeSearch = isGreeting || isGeneralCapability || isStudentIdentity || isConversationalAck || isWorkflowQuery || isDateOrDayInquiry || isMakerInquiry;
+
+    // Optional Time-Limited Text Knowledge Retrieval (skips for conversational intents; fails fast)
+    if (!skipKnowledgeSearch && latestUserTurn && latestUserTurn.trim().length >= 2) {
       try {
         const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_knowledge`, {
           method: "POST",
@@ -224,7 +236,7 @@ Deno.serve(async (req: Request) => {
             query_text: latestUserTurn.trim(),
             match_count: 6
           }),
-          signal: AbortSignal.timeout(2000)
+          signal: AbortSignal.timeout(900)
         });
 
         if (rpcRes.ok) {
@@ -247,7 +259,6 @@ Deno.serve(async (req: Request) => {
     }
 
     // 2. Dynamic, Query-Based Campus Image Retrieval (Verified Database + Pluggable Search Provider)
-    const queryLower = latestUserTurn.toLowerCase().trim();
 
     // Comprehensive detection for complaints, feedback, or inquiries regarding images/photos
     const isImageComplaintOrMeta = 
@@ -518,13 +529,12 @@ Deno.serve(async (req: Request) => {
 
     const effectiveSystemInstruction = SYSTEM_INSTRUCTION + (verifiedKnowledgeBlock ? verifiedKnowledgeBlock : "") + complaintInstruction;
 
-    // Fast Gemini models directly from Google's TPU pipeline
+    // Ultra-Fast Gemini models directly from Google's TPU pipeline
     const priorityModels = [
+      "gemini-3.1-flash-lite",
       "gemini-flash-lite-latest",
-      "gemini-3.5-flash-lite",
-      "gemini-3.8-flash",
-      "gemini-flash-latest",
-      "gemini-pro-latest"
+      "gemini-2.5-flash",
+      "gemini-flash-latest"
     ];
 
     const startTime = Date.now();
@@ -541,16 +551,16 @@ Deno.serve(async (req: Request) => {
         const res = await fetch(geminiUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(7000),
+          signal: AbortSignal.timeout(5000),
           body: JSON.stringify({
             systemInstruction: {
               parts: [{ text: effectiveSystemInstruction }]
             },
             contents: recentContents,
             generationConfig: {
-              temperature: 0.7,
-              maxOutputTokens: 2048,
-              topP: 0.95
+              temperature: 0.35,
+              maxOutputTokens: 600,
+              topP: 0.85
             }
           })
         });

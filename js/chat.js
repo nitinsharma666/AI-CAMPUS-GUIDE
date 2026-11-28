@@ -3,6 +3,53 @@
  * Clean, feature-focused, authentic AI scholar dialog without administrative clutter
  */
 
+// Module-level high-speed in-memory caches (5-minute TTL)
+const campusKnowledgeCache = new Map();
+const campusImageCache = new Map();
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
+function getCachedKnowledge(key) {
+  if (!key) return null;
+  const item = campusKnowledgeCache.get(key.toLowerCase().trim());
+  if (item && (Date.now() - item.timestamp < CACHE_TTL_MS)) {
+    return item.data;
+  }
+  return null;
+}
+
+function setCachedKnowledge(key, data) {
+  if (!key || !data) return;
+  if (campusKnowledgeCache.size > 200) {
+    const firstKey = campusKnowledgeCache.keys().next().value;
+    campusKnowledgeCache.delete(firstKey);
+  }
+  campusKnowledgeCache.set(key.toLowerCase().trim(), {
+    data,
+    timestamp: Date.now()
+  });
+}
+
+function getCachedImage(key) {
+  if (!key) return null;
+  const item = campusImageCache.get(key.toLowerCase().trim());
+  if (item && (Date.now() - item.timestamp < CACHE_TTL_MS)) {
+    return item.data;
+  }
+  return null;
+}
+
+function setCachedImage(key, data) {
+  if (!key || !data) return;
+  if (campusImageCache.size > 200) {
+    const firstKey = campusImageCache.keys().next().value;
+    campusImageCache.delete(firstKey);
+  }
+  campusImageCache.set(key.toLowerCase().trim(), {
+    data,
+    timestamp: Date.now()
+  });
+}
+
 class ChatEngine {
   constructor() {
     this.messagesStream = document.getElementById('messages-stream');
@@ -566,6 +613,9 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
   async handleUserSubmit() {
     if (this.isStreaming) {
       this.abortStreaming = true;
+      if (this.abortController) {
+        try { this.abortController.abort(); } catch (e) {}
+      }
       return;
     }
 
@@ -792,12 +842,18 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
     }
   }
 
-  // Realistic Streaming Response connected to Supabase chat Edge Function
+  // Realistic Streaming Response connected to Supabase chat Edge Function & Gemini 3.1 Flash Lite
   async generateResponse(userPrompt, attachment) {
     const userMessage = (userPrompt || '').trim();
     this.isStreaming = true;
     this.isRequestPending = true;
     this.abortStreaming = false;
+    this.abortController = new AbortController();
+
+    const tStart = Date.now();
+    let timeToFirstToken = null;
+    let apiCallCount = 0;
+    let isCacheHit = false;
 
     // Set send button to Stop mode
     if (this.sendBtn) {
@@ -1230,13 +1286,18 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         isVisualInquiry = true;
       }
 
-      // Check if user is asking about timetable, today's schedule, calendar, or temporal info
+      // High-speed intent classification: skip slow Supabase RPC calls for queries that don't need database search
+      const isGreeting = /^(?:hi|hello|hey|namaste|kem cho|good\s+(?:morning|afternoon|evening)|wassup|yo|hola|greetings)\b/i.test(qLower) || /^(?:hi|hello|hey)\b/i.test(qLower);
+      const isGeneralCapability = /^(?:what\s+can\s+you\s+(?:do|help|assist)|who\s+are\s+you|help\s+me|kya\s+krr\s+sakte\s+ho|kya\s+kar\s+sakte\s+ho|what\s+are\s+your\s+features|features)\b/i.test(qLower);
+      const isStudentIdentity = /\b(?:who\s+am\s+i|mera\s+naam|my\s+name|my\s+roll|mera\s+roll|my\s+section|mera\s+section|my\s+profile|meri\s+details)\b/i.test(qLower);
+      const isConversationalAck = /^(?:ok|okay|thank\s+you|thanks|thx|shukriya|dhanyawad|got\s+it|theek\s+hai|cool|great|awesome|nice|haan|nahi|ha|bye|see\s+you)\b/i.test(qLower);
+      const isWorkflowQuery = /\b(?:apply\s+for\s+leave|leave\s+application|leave\s+lena\s+hai|chhutti\s+chahiye|sick\s+leave|casual\s+leave|home\s+leave|fan\s+not\s+working|fan\s+is\s+not\s+working|ac\s+not\s+working|light\s+not\s+working|room\s+cleaning|bathroom\s+cleaning|washroom|water\s+leakage|my\s+requests)\b/i.test(qLower);
       const isDateOrDayInquiry = /\b(?:today|todays|today\'s|aaj|current\s+date|current\s+day|what\s+date|which\s+day|kal|tomorrow|yesterday|date\s+today|day\s+today|time\s+now|current\s+time|calendar|convocation|founder\'?s?\s*day|event|events|holiday|holidays|chhutti|vacation|exam|exams|mid\s*sem|mid\s*term|end\s*sem|end\s*term)\b/i.test(qLower) || qLower.includes('kal') || qLower.includes('aaj');
       const isScheduleOrClassInquiry = /\b(?:class|classes|timetable|time\s+table|schedule|period|lecture|teacher|teachers|lab|labs|faculty)\b/i.test(qLower);
       const isMakerInquiry = /\b(?:maker|created\s+you|built\s+you|developed\s+you|who\s+are\s+you|kiska\s+project|kisne\s+banaya|nitin|sharma)\b/i.test(qLower);
 
-      // Fast-path: If asking about temporal/calendar/maker and not requesting images, skip slow Supabase retrieval
-      const isSelfContainedInMemoryQuery = (isDateOrDayInquiry || isMakerInquiry) && !activeFaculty && !activeTopic && !isExplicitVisualRequest;
+      // Fast-path: If query is greeting, capability, identity, ack, workflow, date/calendar, or maker, and no specific faculty/topic/image was requested, skip Supabase RPC
+      const isSelfContainedInMemoryQuery = (isGreeting || isGeneralCapability || isStudentIdentity || isConversationalAck || isWorkflowQuery || isDateOrDayInquiry || isMakerInquiry) && !activeFaculty && !activeTopic && !isExplicitVisualRequest;
 
       // 3. Extract search query for Supabase PostgreSQL retrieval
       const cleanKeyword = qLower
@@ -1252,32 +1313,51 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         queryText = activeTopic;
       }
 
-      // 4. Parallel high-speed retrieval from Supabase PostgreSQL (capped at 1200ms for ultra-fast replies)
+      // 4. Parallel high-speed retrieval from Supabase PostgreSQL with in-memory caching
       let kbRecords = [];
       let imgRecords = [];
 
       if (!isSelfContainedInMemoryQuery) {
-        try {
-          const [kbResult, imgResult] = await Promise.all([
-            fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_knowledge`, {
-              method: 'POST',
-              headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Content-Type': 'application/json' },
-              body: JSON.stringify({ query_text: queryText, match_count: 8 }),
-              signal: AbortSignal.timeout(1200)
-            }).then(r => r.ok ? r.json() : []).catch(() => []),
+        const cacheKey = (activeFaculty?.shortName || activeTopic || cleanKeyword || userMessage).toLowerCase().trim();
+        const cachedKb = getCachedKnowledge(cacheKey);
+        const cachedImg = shouldSearchImages ? getCachedImage(cacheKey) : [];
 
-            shouldSearchImages ? fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_images`, {
-              method: 'POST',
-              headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Content-Type': 'application/json' },
-              body: JSON.stringify({ query_text: queryText, match_limit: 8 }),
-              signal: AbortSignal.timeout(1200)
-            }).then(r => r.ok ? r.json() : []).catch(() => []) : Promise.resolve([])
-          ]);
+        if (cachedKb) {
+          kbRecords = cachedKb;
+          isCacheHit = true;
+        }
+        if (shouldSearchImages && cachedImg && cachedImg.length > 0) {
+          imgRecords = cachedImg;
+          isCacheHit = true;
+        }
 
-          kbRecords = Array.isArray(kbResult) ? kbResult : [];
-          imgRecords = Array.isArray(imgResult) ? imgResult : [];
-        } catch (rpcErr) {
-          console.warn('Direct RPC retrieval notice:', rpcErr);
+        if (!isCacheHit) {
+          try {
+            apiCallCount += (shouldSearchImages ? 2 : 1);
+            const [kbResult, imgResult] = await Promise.all([
+              fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_knowledge`, {
+                method: 'POST',
+                headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query_text: queryText, match_count: 6 }),
+                signal: AbortSignal.timeout(900)
+              }).then(r => r.ok ? r.json() : []).catch(() => []),
+
+              shouldSearchImages ? fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_images`, {
+                method: 'POST',
+                headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query_text: queryText, match_limit: 6 }),
+                signal: AbortSignal.timeout(900)
+              }).then(r => r.ok ? r.json() : []).catch(() => []) : Promise.resolve([])
+            ]);
+
+            kbRecords = Array.isArray(kbResult) ? kbResult : [];
+            imgRecords = Array.isArray(imgResult) ? imgResult : [];
+
+            if (kbRecords.length > 0) setCachedKnowledge(cacheKey, kbRecords);
+            if (imgRecords.length > 0) setCachedImage(cacheKey, imgRecords);
+          } catch (rpcErr) {
+            console.warn('Direct RPC retrieval notice:', rpcErr);
+          }
         }
       }
 
@@ -1388,20 +1468,15 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         const sections = TIMETABLE_BY_DAY[day];
         if (!sections || sections.length === 0) return `No timetable records found for ${day}.`;
 
-        // If user has an assigned section, place it prominently at the top
-        let ordered = [...sections];
+        // Efficient targeting: Return the active student's section to minimize prompt tokens and maximize generation speed
         if (targetSection) {
-          const matched = ordered.find(s => s.section.toLowerCase() === targetSection.toLowerCase());
+          const matched = sections.find(s => s.section.toLowerCase() === targetSection.toLowerCase());
           if (matched) {
-            ordered = [matched, ...ordered.filter(s => s !== matched)];
+            return `⭐ [${matched.section}] (${matched.group}, Room: ${matched.room}):\n${matched.schedule}`;
           }
         }
 
-        return ordered.map(s => {
-          const isUserSec = targetSection && s.section.toLowerCase() === targetSection.toLowerCase();
-          const badge = isUserSec ? `⭐ [YOUR ASSIGNED SECTION - ${s.section}]` : `#### ${s.section}`;
-          return `${badge} [${s.group}] (Room: ${s.room})\n${s.schedule}`;
-        }).join('\n\n');
+        return sections.slice(0, 2).map(s => `[${s.section}] (${s.group}, Room: ${s.room}):\n${s.schedule}`).join('\n\n');
       }
 
       let dayScheduleContext = '';
@@ -1439,22 +1514,13 @@ ${tomorrowEventAlert}
   - If today is Saturday or Sunday: State that today is ${currentDayName} (Weekend), so no regular lectures or labs are scheduled today.
   - If today is a weekday (Monday-Friday): Clearly detail which teachers and subjects have classes scheduled today for ${studentSection} first and in full detail!
 
-#### Standard First Semester Timetable (For Reference When Regular Classes Are In Session):
+#### Standard First Semester Timetable for ${studentName} (${studentSection}):
 - NOTE: On official university events like Founder's Day/Convocation (Nov 23, 2026), regular classes are suspended.
-- **Monday (Standard Weekly Schedule):**
-${formatDayScheduleText('Monday', studentSection)}
-
-- **Tuesday (Standard Weekly Schedule):**
-${formatDayScheduleText('Tuesday', studentSection)}
-
-- **Wednesday (Standard Weekly Schedule):**
-${formatDayScheduleText('Wednesday', studentSection)}
-
-- **Thursday (Standard Weekly Schedule):**
-${formatDayScheduleText('Thursday', studentSection)}
-
-- **Friday (Standard Weekly Schedule):**
-${formatDayScheduleText('Friday', studentSection)}`;
+- **Monday:** ${formatDayScheduleText('Monday', studentSection)}
+- **Tuesday:** ${formatDayScheduleText('Tuesday', studentSection)}
+- **Wednesday:** ${formatDayScheduleText('Wednesday', studentSection)}
+- **Thursday:** ${formatDayScheduleText('Thursday', studentSection)}
+- **Friday:** ${formatDayScheduleText('Friday', studentSection)}`;
       }
 
       const effectiveSystemInstruction = `You are "AI Campus Buddy", the friendly, emotionally intelligent, and attentive AI mentor and guide for students and freshers at JK Lakshmipat University (JKLU), Jaipur.
@@ -1515,10 +1581,11 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
   - Do NOT write an exclamation mark followed by brackets under any circumstances.
   - The web interface automatically renders high-resolution verified photo cards below your answer.${visualAttachedNote}${dayScheduleContext}${verifiedKnowledgeBlock}${complaintNotice}${facultyNote}`;
 
-      // 6. Format multi-turn conversation contents for Gemini
-      const contents = conversationMessages.map(m => ({
+      // 6. Format compact multi-turn conversation contents for Gemini (sliding window of last 6 messages)
+      const windowMessages = conversationMessages.slice(-6);
+      const contents = windowMessages.map(m => ({
         role: (m.role === 'assistant' || m.role === 'model') ? 'model' : 'user',
-        parts: [{ text: m.content || '' }]
+        parts: [{ text: (m.content || '').slice(0, 800) }]
       }));
 
       while (contents.length > 0 && contents[0].role !== 'user') {
@@ -1528,72 +1595,101 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         contents.push({ role: 'user', parts: [{ text: userMessage || 'Hello' }] });
       }
 
-      // 7. Ultra-fast high-speed generation via Gemini 3.1 Flash Lite
+      // 7. Ultra-fast real-time SSE streaming generation via Gemini 3.1 Flash Lite
+      let streamSuccess = false;
+      let hasReceivedFirstToken = false;
+      const sseDecoder = new TextDecoder('utf-8');
+
+      const handleIncomingChunk = (chunkText) => {
+        if (!chunkText) return;
+        if (!hasReceivedFirstToken) {
+          hasReceivedFirstToken = true;
+          timeToFirstToken = Date.now() - tStart;
+          if (typingWrap) typingWrap.remove();
+          if (streamTextSpan) streamTextSpan.style.display = 'inline';
+          if (cursor) cursor.style.display = 'inline-block';
+          if (authorTag) authorTag.textContent = 'CAMPUS BUDDY';
+          try {
+            if (window.soundEngine && window.soundEngine.playMessageReceived) {
+              window.soundEngine.playMessageReceived();
+            }
+          } catch (soundErr) {}
+        }
+        fullResponse += chunkText;
+
+        // Strip inline markdown image syntax or bare media URLs on the fly
+        const cleanDisplayText = fullResponse
+          .replace(/!\s*\[([^\]]*)\](?:\([^\)]*\))?/g, '')
+          .replace(/https?:\/\/[^\s]+\.(?:webp|jpg|jpeg|png|svg|gif)\b/gi, '');
+
+        if (streamTextSpan) {
+          streamTextSpan.innerHTML = this.formatMarkdown(cleanDisplayText);
+        }
+        this.scrollToBottom();
+      };
+
       try {
-        const geminiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${activeGeminiApiKey}`, {
+        apiCallCount++;
+        const sseUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:streamGenerateContent?alt=sse&key=${activeGeminiApiKey}`;
+        const geminiRes = await fetch(sseUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: effectiveSystemInstruction }]
-            },
+            systemInstruction: { parts: [{ text: effectiveSystemInstruction }] },
             contents: contents,
             generationConfig: {
               temperature: 0.35,
               maxOutputTokens: 600,
               topP: 0.85
             }
-          })
+          }),
+          signal: this.abortController ? this.abortController.signal : undefined
         });
 
-        if (geminiRes.ok) {
-          const geminiData = await geminiRes.json();
-          let replyText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (replyText) {
-            // Extract any markdown image URLs if emitted, into responseImages
-            const markdownImageRegex = /!\[([^\]]*)\]\((https?:\/\/[^\s\)]+)\)/g;
-            let imgMatch;
-            while ((imgMatch = markdownImageRegex.exec(replyText)) !== null) {
-              const imgAlt = imgMatch[1] || 'Campus Visual';
-              const imgUrl = imgMatch[2];
-              if (!responseImages.some(im => im.url === imgUrl)) {
-                responseImages.push({
-                  id: 'img-extracted-' + Math.random().toString(36).slice(2, 8),
-                  title: imgAlt,
-                  caption: imgAlt + ' - JK Lakshmipat University',
-                  url: imgUrl,
-                  thumbnail_url: imgUrl,
-                  fallback_url: imgUrl,
-                  source_page: 'https://jklu.edu.in/',
-                  source_label: 'Official JKLU Portal',
-                  category: isFacultyInquiry ? 'faculty' : 'campus',
-                  is_verified: true,
-                  is_illustrative: false
-                });
+        if (geminiRes.ok && geminiRes.body) {
+          const reader = geminiRes.body.getReader();
+          let sseBuffer = '';
+
+          while (true) {
+            if (this.abortStreaming) {
+              try { await reader.cancel(); } catch (e) {}
+              break;
+            }
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            sseBuffer += sseDecoder.decode(value, { stream: true });
+            const lines = sseBuffer.split('\n');
+            sseBuffer = lines.pop(); // keep partial trailing line
+
+            for (const line of lines) {
+              if (line.startsWith('data: ')) {
+                const jsonStr = line.slice(6).trim();
+                if (!jsonStr || jsonStr === '[DONE]') continue;
+                try {
+                  const data = JSON.parse(jsonStr);
+                  const partText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                  if (partText) {
+                    handleIncomingChunk(partText);
+                  }
+                } catch (parseErr) {}
               }
             }
-            // Strip out raw markdown image syntax so it never displays as broken text like !Dr. Devisha...
-            replyText = replyText.replace(/!\s*\[([^\]]*)\](?:\([^\)]*\))?/g, '').trim();
-
-            // Strip out bare image URLs so raw .webp/.png/.jpg links don't litter text
-            replyText = replyText.replace(/https?:\/\/[^\s]+\.(?:webp|jpg|jpeg|png|svg|gif)\b/gi, '').trim();
-            replyText = replyText.replace(/\n{3,}/g, '\n\n').trim();
-
-            // Clean accidental repetitive opening vocal crutches if any
-            replyText = replyText.replace(/^(?:(?:Arey|Arre)\s+(?:yaar|dost|bhai)?[,!\s]*|(?:Arey|Arre)[,!\s]+)/i, '').trim();
-            if (replyText.length > 0) {
-              replyText = replyText.charAt(0).toUpperCase() + replyText.slice(1);
-            }
-            fullResponse = replyText;
-            if (authorTag) authorTag.textContent = 'CAMPUS BUDDY';
           }
-        } else {
-          throw new Error(`Gemini API returned HTTP ${geminiRes.status}`);
+          if (fullResponse.trim().length > 0) {
+            streamSuccess = true;
+          }
         }
       } catch (geminiErr) {
-        console.warn('Primary Gemini call notice, attempting secondary model:', geminiErr);
-        // Secondary backup model attempt via gemini-flash-lite-latest
+        if (!this.abortStreaming) {
+          console.warn('Primary Gemini streaming notice, attempting fallback:', geminiErr);
+        }
+      }
+
+      // Secondary fallback if primary streaming was interrupted or failed before any tokens
+      if (!streamSuccess && !this.abortStreaming) {
         try {
+          apiCallCount++;
           const backupRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${activeGeminiApiKey}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1604,65 +1700,83 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
                 temperature: 0.35,
                 maxOutputTokens: 600
               }
-            })
+            }),
+            signal: this.abortController ? this.abortController.signal : undefined
           });
+
           if (backupRes.ok) {
             const bData = await backupRes.json();
-            let bReply = bData.candidates?.[0]?.content?.parts?.[0]?.text || "Hello! How can I help you with your studies or campus life at JKLU today?";
-            bReply = bReply.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s\)]+)\)/g, '').trim();
-            bReply = bReply.replace(/https?:\/\/[^\s]+\.(?:webp|jpg|jpeg|png|svg|gif)\b/gi, '').trim();
-            bReply = bReply.replace(/\n{3,}/g, '\n\n').trim();
-            fullResponse = bReply;
-            if (authorTag) authorTag.textContent = 'CAMPUS BUDDY';
-          } else {
-            fullResponse = "I'm having trouble connecting to the campus network right now. Please check your internet connection and try again!";
+            const bReply = bData.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (bReply) {
+              handleIncomingChunk(bReply);
+              streamSuccess = true;
+            }
           }
         } catch (bErr) {
-          fullResponse = "I'm having trouble connecting to the campus network right now. Please check your internet connection and try again!";
+          console.warn('Fallback Gemini call notice:', bErr);
         }
       }
 
-      // Always remove typing indicator and prepare text view
+      if (!streamSuccess && !this.abortStreaming && fullResponse.trim().length === 0) {
+        fullResponse = "I'm having trouble connecting to the campus network right now. Please check your internet connection and try again!";
+        if (typingWrap) typingWrap.remove();
+        if (streamTextSpan) {
+          streamTextSpan.style.display = 'inline';
+          streamTextSpan.innerHTML = `
+            <div class="chat-error-state">
+              <p>I'm having trouble connecting to the campus network right now.</p>
+              <button class="retry-msg-btn" onclick="window.chatEngine && window.chatEngine.retryLastMessage()">🔄 Retry</button>
+            </div>
+          `;
+        }
+      }
+
+      // Clean up cursor and typing wrap
       if (typingWrap) typingWrap.remove();
-      if (streamTextSpan) streamTextSpan.style.display = 'inline';
-      if (cursor) cursor.style.display = 'inline-block';
-
-      // Play subtle audio chime upon receiving response
-      try {
-        if (window.soundEngine && window.soundEngine.playMessageReceived) {
-          window.soundEngine.playMessageReceived();
+      if (cursor) cursor.remove();
+      if (streamTextSpan && fullResponse.length > 0 && streamSuccess) {
+        // Extract any markdown image URLs if emitted, into responseImages
+        const markdownImageRegex = /!\[([^\]]*)\]\((https?:\/\/[^\s\)]+)\)/g;
+        let imgMatch;
+        while ((imgMatch = markdownImageRegex.exec(fullResponse)) !== null) {
+          const imgAlt = imgMatch[1] || 'Campus Visual';
+          const imgUrl = imgMatch[2];
+          if (!responseImages.some(im => im.url === imgUrl)) {
+            responseImages.push({
+              id: 'img-extracted-' + Math.random().toString(36).slice(2, 8),
+              title: imgAlt,
+              caption: imgAlt + ' - JK Lakshmipat University',
+              url: imgUrl,
+              thumbnail_url: imgUrl,
+              fallback_url: imgUrl,
+              source_page: 'https://jklu.edu.in/',
+              source_label: 'Official JKLU Portal',
+              category: isFacultyInquiry ? 'faculty' : 'campus',
+              is_verified: true,
+              is_illustrative: false
+            });
+          }
         }
-      } catch (soundErr) {}
 
-      // Lightning-fast, smooth streaming (completes in ~120-180ms)
-      const words = fullResponse.split(/(?<=\s|[\n])/);
-      let currentRender = '';
-      const totalSteps = Math.min(16, Math.max(1, words.length));
-      const chunkSize = Math.max(1, Math.ceil(words.length / totalSteps));
+        // Clean final text
+        let finalClean = fullResponse
+          .replace(/!\s*\[([^\]]*)\](?:\([^\)]*\))?/g, '')
+          .replace(/https?:\/\/[^\s]+\.(?:webp|jpg|jpeg|png|svg|gif)\b/gi, '')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim();
 
-      for (let i = 0; i < words.length; i += chunkSize) {
-        if (this.abortStreaming) {
-          currentRender = fullResponse;
-          if (streamTextSpan) streamTextSpan.innerHTML = this.formatMarkdown(currentRender);
-          break;
+        // Clean accidental opening vocal crutches if any
+        finalClean = finalClean.replace(/^(?:(?:Arey|Arre)\s+(?:yaar|dost|bhai)?[,!\s]*|(?:Arey|Arre)[,!\s]+)/i, '').trim();
+        if (finalClean.length > 0) {
+          finalClean = finalClean.charAt(0).toUpperCase() + finalClean.slice(1);
         }
-
-        currentRender += words.slice(i, i + chunkSize).join('');
-        if (streamTextSpan) streamTextSpan.innerHTML = this.formatMarkdown(currentRender);
-        await new Promise(r => setTimeout(r, 8));
-        this.scrollToBottom();
-      }
-
-      if (!this.abortStreaming && streamTextSpan) {
+        fullResponse = finalClean;
         streamTextSpan.innerHTML = this.formatMarkdown(fullResponse);
       }
 
-      // Streaming finished - clean up cursor
-      if (cursor) cursor.remove();
-
       // Populate action toolbar
       const actionsContainer = row.querySelector('.message-actions');
-      if (actionsContainer) {
+      if (actionsContainer && fullResponse.trim().length > 0 && streamSuccess) {
         actionsContainer.style.display = 'flex';
         actionsContainer.innerHTML = `
           <button class="msg-action-btn copy-btn" title="Copy response">
@@ -1710,6 +1824,17 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         this.renderNoImagesNotice(messageBody, 'https://jklu.edu.in/festivals-and-events/');
       }
 
+      // Dev-Mode Response Performance Telemetry (active only in dev or ?debug=1)
+      const totalGenTime = Date.now() - tStart;
+      const isDevMode = window.DEV_MODE || (typeof location !== 'undefined' && location.search.includes('debug=1')) || (typeof localStorage !== 'undefined' && localStorage.getItem('campus_buddy_debug') === 'true');
+      if (isDevMode && messageBody) {
+        const perfBadge = document.createElement('div');
+        perfBadge.className = 'perf-metric-badge';
+        perfBadge.innerHTML = `⚡ <strong>${timeToFirstToken || totalGenTime}ms</strong> TTFT · ${totalGenTime}ms Total · ${apiCallCount} API Call(s) · ${isCacheHit ? 'Cache Hit' : 'Live'}`;
+        messageBody.appendChild(perfBadge);
+      }
+      console.log(`[PERF] TTFT: ${timeToFirstToken || totalGenTime}ms | Total: ${totalGenTime}ms | API Calls: ${apiCallCount} | Model: gemini-3.1-flash-lite | History: ${contents.length} turns`);
+
       // Save to chat state
       try {
         if (this.chats[this.currentChatId]) {
@@ -1744,6 +1869,17 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       }
       this.toggleSendButton();
       this.scrollToBottom();
+    }
+  }
+
+  // User-friendly retry for temporary network/API disruptions
+  retryLastMessage() {
+    if (this.isStreaming || this.isRequestPending) return;
+    const thread = this.chats[this.currentChatId];
+    if (!thread || !thread.messages || thread.messages.length === 0) return;
+    const lastUserMsg = [...thread.messages].reverse().find(m => m.role === 'user');
+    if (lastUserMsg && lastUserMsg.content) {
+      this.generateResponse(lastUserMsg.content, null);
     }
   }
 

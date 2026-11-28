@@ -3253,5 +3253,61 @@ input:checked + .slider:before {
   }
 }
 
+/* ==========================================================================
+   PERFORMANCE TELEMETRY & ERROR RETRY UI
+   ========================================================================== */
+
+.perf-metric-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 3px 10px;
+  background: rgba(0, 102, 255, 0.08);
+  border: 1px solid rgba(0, 102, 255, 0.2);
+  border-radius: 12px;
+  font-size: 11px;
+  color: #0052cc;
+  font-family: 'SF Mono', Consolas, Menlo, monospace;
+  letter-spacing: 0.2px;
+}
+
+.chat-error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.chat-error-state p {
+  margin: 0;
+  color: #dc2626;
+  font-weight: 500;
+}
+
+.retry-msg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  background: linear-gradient(135deg, #0036a1 0%, #0066ff 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 102, 255, 0.25);
+  transition: all 0.2s ease;
+}
+
+.retry-msg-btn:hover {
+  background: linear-gradient(135deg, #002b80 0%, #0052cc 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 102, 255, 0.35);
+}
+
+
 
 
