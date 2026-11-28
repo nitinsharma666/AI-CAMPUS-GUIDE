@@ -1361,12 +1361,22 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         }
       }
 
-      // 5. Curate matched photos with verified identity assurance
+      // 5. Curate matched photos with verified identity assurance & strict URL uniqueness
       if (shouldSearchImages && imgRecords.length > 0) {
+        // Enforce strict uniqueness: never display cards with duplicate images
+        const seenUrls = new Set();
+        const uniqueImgRecords = imgRecords.filter(r => {
+          if (!r || !r.url) return false;
+          const u = r.url.toLowerCase().trim();
+          if (seenUrls.has(u)) return false;
+          seenUrls.add(u);
+          return true;
+        });
+
         if (activeFaculty) {
           // STRICT IDENTITY MATCH: Only display an image if it actually belongs to the active faculty!
           const fKeywords = activeFaculty.shortName.toLowerCase().split(/\s+/).filter(w => w.length > 2);
-          const facultyMatch = imgRecords.find(r => {
+          const facultyMatch = uniqueImgRecords.find(r => {
             const idOrTitle = ((r.id || '') + ' ' + (r.title || '')).toLowerCase();
             return fKeywords.some(kw => idOrTitle.includes(kw));
           });
@@ -1374,10 +1384,10 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
             responseImages = [facultyMatch];
           }
         } else if (activeTopic) {
-          const facilityImgs = imgRecords.filter(r => r.category !== 'faculty' && !(r.id && r.id.startsWith('faculty-')));
-          responseImages = facilityImgs.length > 0 ? facilityImgs.slice(0, 4) : imgRecords.slice(0, 2);
+          const facilityImgs = uniqueImgRecords.filter(r => r.category !== 'faculty' && !(r.id && r.id.startsWith('faculty-')));
+          responseImages = facilityImgs.length > 0 ? facilityImgs.slice(0, 4) : uniqueImgRecords.slice(0, 2);
         } else if (isExplicitVisualRequest) {
-          responseImages = imgRecords.slice(0, 3);
+          responseImages = uniqueImgRecords.slice(0, 3);
         }
       }
 
@@ -1888,10 +1898,22 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     if (!messageBody || !Array.isArray(images) || images.length === 0) return;
     if (messageBody.querySelector('.chat-images-container')) return;
 
+    // Strict URL deduplication: Never render cards with identical image URLs
+    const seenUrls = new Set();
+    const uniqueImages = images.filter(img => {
+      if (!img || !img.url) return false;
+      const u = img.url.toLowerCase().trim();
+      if (seenUrls.has(u)) return false;
+      seenUrls.add(u);
+      return true;
+    });
+
+    if (uniqueImages.length === 0) return;
+
     const container = document.createElement('div');
     container.className = 'chat-images-container';
 
-    images.forEach(img => {
+    uniqueImages.forEach(img => {
       const card = document.createElement('div');
       card.className = 'chat-image-card';
       card.setAttribute('role', 'button');
