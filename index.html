@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   
-  <link rel="stylesheet" href="css/style.css?v=20261130_voice_fix_v10">
+  <link rel="stylesheet" href="css/style.css?v=20261128_distinct_sabrang_v7">
 </head>
 <body class="intro-active">
   
@@ -366,18 +366,6 @@
             <span class="student-pill-edit-icon" title="Edit Profile">✏️</span>
           </button>
 
-          <!-- ChatGPT Voice Mode Trigger Button -->
-          <button class="header-voice-btn" id="header-voice-mode-btn" title="Start ChatGPT-style Voice Conversation">
-            <span class="voice-btn-pulse"></span>
-            <svg class="voice-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-              <line x1="12" y1="19" x2="12" y2="23"/>
-              <line x1="8" y1="23" x2="16" y2="23"/>
-            </svg>
-            <span class="voice-btn-text">Voice Mode</span>
-          </button>
-
           <div class="telemetry-pill" title="Status: Live AI Connected via Google Gemini & Supabase">
             <span class="telemetry-dot status-connected"></span>
             <span class="telemetry-text">AI Online</span>
@@ -521,22 +509,12 @@
             ></textarea>
 
             <!-- Voice / Mic Action -->
-            <button type="button" class="composer-action-btn mic-btn" id="mic-input-btn" title="Voice dictation (Microphone)">
+            <button type="button" class="composer-action-btn mic-btn" id="mic-input-btn" title="Voice input (Microphone)">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
                 <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
                 <line x1="12" y1="19" x2="12" y2="23"/>
                 <line x1="8" y1="23" x2="16" y2="23"/>
-              </svg>
-            </button>
-
-            <!-- ChatGPT Continuous Voice Mode Action -->
-            <button type="button" class="composer-action-btn voice-orb-trigger-btn" id="composer-voice-mode-btn" title="Open ChatGPT Voice Mode (Live Spoken Conversation)">
-              <span class="composer-orb-glow"></span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-                <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
               </svg>
             </button>
 
@@ -557,56 +535,6 @@
       </div>
 
     </main>
-
-  </div>
-
-  <!-- =========================================================================
-       CHATGPT MINIMALIST VOICE MODE (CENTER CIRCLE + DARK BLUR + CROSS END BUTTON)
-       ========================================================================= -->
-  <div class="chatgpt-voice-overlay minimalist-voice-mode" id="chatgpt-voice-overlay" style="display: none;" role="dialog" aria-modal="true" aria-label="Interactive Voice Mode">
-    
-    <!-- Atmospheric Deep Dark Backdrop Blur -->
-    <div class="voice-backdrop-blur"></div>
-    <div class="voice-backdrop-glow"></div>
-
-    <!-- Top Right Cross (✕) Close Button -->
-    <button class="voice-cross-btn" id="voice-modal-close-btn" title="End Voice Conversation (Esc)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="18" y1="6" x2="6" y2="18"></line>
-        <line x1="6" y1="6" x2="18" y2="18"></line>
-      </svg>
-    </button>
-
-    <!-- Pure Center Stage: Glowing 3D Circle (The Orb) -->
-    <div class="voice-minimal-stage">
-      <!-- Concentric Aura Wave Rings -->
-      <div class="voice-wave-ring ring-1"></div>
-      <div class="voice-wave-ring ring-2"></div>
-      <div class="voice-wave-ring ring-3"></div>
-
-      <!-- Center Glowing 3D Circle Orb -->
-      <div class="chatgpt-voice-orb" id="chatgpt-voice-orb" title="Tap Circle to Interrupt / Talk">
-        <div class="orb-aurora-glow"></div>
-        <div class="orb-inner-core"></div>
-        <div class="orb-plasma-mesh"></div>
-        <div class="orb-sparkle-center">✦</div>
-      </div>
-
-      <!-- Subtle Live Subtitle Line Under Circle -->
-      <div class="voice-minimal-subtitle" id="voice-minimal-subtitle">
-        <span id="voice-subtitle-text">Listening to you...</span>
-      </div>
-    </div>
-
-    <!-- Bottom End Action Button with Cross (✕) Symbol -->
-    <div class="voice-bottom-end-wrap">
-      <button class="voice-bottom-cross-btn" id="voice-bottom-cross-btn" title="End Voice Conversation">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </div>
 
   </div>
 
@@ -667,35 +595,15 @@
             <span class="slider"></span>
           </label>
         </div>
-        <div class="setting-row">
-          <div class="setting-info">
-            <div class="setting-name">Voice Readout (Auto-TTS)</div>
-            <div class="setting-desc">Automatically read responses aloud in natural voice</div>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="setting-tts-toggle">
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div class="setting-row">
-          <div class="setting-info">
-            <div class="setting-name">Continuous Voice Conversation</div>
-            <div class="setting-desc">Keep listening hands-free in Voice Mode after AI speaks</div>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="setting-voice-loop-toggle" checked>
-            <span class="slider"></span>
-          </label>
-        </div>
       </div>
     </div>
   </div>
 
   <!-- Scripts -->
-  <script src="js/timetable_data.js?v=20261130_voice_fix_v10"></script>
-  <script src="js/audio.js?v=20261130_voice_fix_v10"></script>
-  <script src="js/welcome.js?v=20261130_voice_fix_v10"></script>
-  <script src="js/chat.js?v=20261130_voice_fix_v10"></script>
-  <script src="js/app.js?v=20261130_voice_fix_v10"></script>
+  <script src="js/timetable_data.js?v=20261128_distinct_sabrang_v7"></script>
+  <script src="js/audio.js?v=20261128_distinct_sabrang_v7"></script>
+  <script src="js/welcome.js?v=20261128_distinct_sabrang_v7"></script>
+  <script src="js/chat.js?v=20261128_distinct_sabrang_v7"></script>
+  <script src="js/app.js?v=20261128_distinct_sabrang_v7"></script>
 </body>
 </html>

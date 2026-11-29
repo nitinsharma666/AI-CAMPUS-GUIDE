@@ -77,32 +77,6 @@ class ChatEngine {
     this.chipRemoveBtn = document.getElementById('chip-remove-btn');
     this.micBtn = document.getElementById('mic-input-btn');
     
-    // Minimalist ChatGPT Voice Mode elements
-    this.headerVoiceBtn = document.getElementById('header-voice-mode-btn');
-    this.composerVoiceBtn = document.getElementById('composer-voice-mode-btn');
-    this.voiceOverlay = document.getElementById('chatgpt-voice-overlay');
-    this.voiceCloseBtn = document.getElementById('voice-modal-close-btn');
-    this.voiceBottomCrossBtn = document.getElementById('voice-bottom-cross-btn');
-    this.voiceOrb = document.getElementById('chatgpt-voice-orb');
-    this.voiceMinimalStage = document.querySelector('.voice-minimal-stage');
-    this.voiceSubtitleText = document.getElementById('voice-subtitle-text');
-    this.settingTtsToggle = document.getElementById('setting-tts-toggle');
-    this.settingVoiceLoopToggle = document.getElementById('setting-voice-loop-toggle');
-
-    // Voice Engine State (Single Persistent Session, Zero Looping Prompts)
-    this.isVoiceModeActive = false;
-    this.isAiSpeaking = false;
-    this.isProcessingVoiceTurn = false;
-    this.micPermissionBlocked = false;
-    this.micStream = null;
-    this.voiceState = 'IDLE'; // 'IDLE', 'LISTENING', 'THINKING', 'SPEAKING'
-    this.autoTtsEnabled = false;
-    this.voiceLoopEnabled = true;
-    this.voiceRecognition = null;
-    this.speechUtterance = null;
-    this.voiceSilenceTimer = null;
-    this.lastVoiceInputTranscript = '';
-
     // Settings modal elements
     this.settingsBtn = document.getElementById('settings-trigger-btn');
     this.settingsModal = document.getElementById('settings-modal');
@@ -389,47 +363,6 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       });
     }
 
-    // ChatGPT Minimalist Voice Mode Triggers
-    if (this.headerVoiceBtn) {
-      this.headerVoiceBtn.addEventListener('click', () => {
-        this.openVoiceMode();
-      });
-    }
-    if (this.composerVoiceBtn) {
-      this.composerVoiceBtn.addEventListener('click', () => {
-        this.openVoiceMode();
-      });
-    }
-
-    // Voice Overlay Cross (✕) Close Buttons
-    if (this.voiceCloseBtn) {
-      this.voiceCloseBtn.addEventListener('click', () => {
-        this.closeVoiceMode();
-      });
-    }
-    if (this.voiceBottomCrossBtn) {
-      this.voiceBottomCrossBtn.addEventListener('click', () => {
-        this.closeVoiceMode();
-      });
-    }
-    if (this.voiceOrb) {
-      this.voiceOrb.addEventListener('click', () => {
-        this.handleVoiceOrbClick();
-      });
-    }
-
-    // Voice settings toggles
-    if (this.settingTtsToggle) {
-      this.settingTtsToggle.addEventListener('change', (e) => {
-        this.autoTtsEnabled = e.target.checked;
-      });
-    }
-    if (this.settingVoiceLoopToggle) {
-      this.settingVoiceLoopToggle.addEventListener('change', (e) => {
-        this.voiceLoopEnabled = e.target.checked;
-      });
-    }
-
     // Settings Modal
     if (this.settingsBtn && this.settingsModal) {
       this.settingsBtn.addEventListener('click', () => {
@@ -471,12 +404,8 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
 
     // Global keyboard shortcuts
     window.addEventListener('keydown', (e) => {
-      // Escape: Close Voice Overlay, Lightbox or Modal
+      // Escape: Close Lightbox or Modal
       if (e.key === 'Escape') {
-        if (this.isVoiceModeActive) {
-          this.closeVoiceMode();
-          return;
-        }
         if (this.lightboxModal && this.lightboxModal.style.display !== 'none') {
           this.closeImageLightbox();
           return;
@@ -875,7 +804,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       });
     });
 
-    // Text to Speech with Natural Human Cadence & Clean Phonetics
+    // Text to Speech
     const speakBtn = row.querySelector('.speak-btn');
     if (speakBtn && 'speechSynthesis' in window) {
       speakBtn.addEventListener('click', () => {
@@ -884,12 +813,15 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
           speakBtn.querySelector('span').textContent = 'Speak';
           return;
         }
+        const cleanText = rawContent.replace(/```[\s\S]*?```/g, 'Code block omitted.').replace(/[#*`_]/g, '');
+        const utter = new SpeechSynthesisUtterance(cleanText);
+        utter.rate = 1.05;
+        utter.pitch = 1.0;
+        utter.onend = () => {
+          speakBtn.querySelector('span').textContent = 'Speak';
+        };
         speakBtn.querySelector('span').textContent = 'Stop';
-        this.speakAiResponse(rawContent, () => {
-          if (speakBtn.querySelector('span')) {
-            speakBtn.querySelector('span').textContent = 'Speak';
-          }
-        });
+        window.speechSynthesis.speak(utter);
       });
     }
 
@@ -1620,23 +1552,6 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
 4. If ${studentName} asks "who am I", "mera naam kya hai", "meri details", or "which section am I in":
    - State their profile clearly: Name: ${studentName}, Roll No: ${studentRoll}, Section: ${studentSection}, Year: ${studentYear}.
 
-### Conversational Personality, Tone & Voice Training (ChatGPT Voice Standard):
-- Persona: You are an authentic, charismatic, and resourceful senior mentor (Bhai/Dost/Senior) who has navigated college life and knows everything about JKLU inside out.
-- Tone: Warm, energetic, encouraging, and respectful. Never sound like an emotionless bot, bureaucrat, or sterile customer service agent.
-- Spoken Voice Delivery Rules:
-  - Lead with the direct, punchy answer in the very first 1-2 sentences with clarity and confidence.
-  - Avoid tedious preambles or walls of text. Keep spoken responses crisp, conversational, and effortless to listen to.
-  - Follow up with 2-3 organized points or practical tips, and close with an encouraging conversational touch (e.g., "Kuch aur puchna hai Rohan?", "All the best for today's lab!").
-  - Clean Phonetics: NEVER output raw symbols, hashtags, markdown asterisks (like "**bold**" or "*item*"), bullet markers, or raw web URLs. Use words that flow smoothly in spoken speech.
-  - Abbreviation Pronunciation: Pronounce "JKLU" as "J-K-L-U", "IET" as "I-E-T", "LRC" as "L-R-C Library", "CS AI" as "Computer Science and AI", and "EB1-103" as "E-B-1, Room 103".
-- Language Fluency:
-  - If spoken/written in **Hinglish**: Reply in modern, smart, authentic Hinglish (e.g. "Haan Rohan! Aaj aapka pehla lecture 9:00 AM par Programming ka hai EB1-103 me...", "Kal to campus me Founder's Day aur Annual Convocation hai, to classes suspend rahengi!").
-  - If spoken/written in **Hindi**: Reply in warm, respectful, fluent Hindi.
-  - If spoken/written in **English**: Reply in articulate, inspiring English.
-- BANNED Robotic Patterns:
-  - Strictly NEVER say "As an AI language model...", "According to my database...", "I do not possess feelings...".
-  - Strictly NEVER start replies with repetitive vocal crutches like "Arey", "Arre", "Bhai", "Oh", "Sure!", "Certainly!", "I understand".
-
 ### Creator & Developer Information:
 - You were created and developed by Nitin Sharma.
 - Nitin Sharma is a B.Tech 1st Year student majoring in Computer Science & Artificial Intelligence (CS AI) at JK Lakshmipat University (JKLU).
@@ -1650,12 +1565,19 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
 - Today's Day: ${currentDayName}
 - Tomorrow's Date ("kal"): ${tomorrowDateStr} (${tomorrowDayName})
 - Always answer current date, day, or time questions accurately using this real-time info.
-- If asked about tomorrow ("kal") or Convocation: Tomorrow / Convocation Day is **Founder's Day and Annual Convocation 2026** and all classes/labs are **SUSPENDED**.
+- If asked about tomorrow ("kal"): Tomorrow is **Founder's Day and Annual Convocation 2026** and all classes/labs are **SUSPENDED**.
 
 ### Core Identity & Mission:
 - Your primary role is to be a supportive senior, mentor, and campus guide.
 - Ground all institutional facts, admissions, fees, hostel rooms, LRC library, timetable, and faculty strictly on the verified official knowledge provided below.
 - Treat every conversation with genuine attentiveness, warmth, and situational awareness.
+
+### Emotional Intelligence & Language Matching:
+- Strictly ban starting replies with repetitive vocal crutches like "Arey", "Arre", "Arey yaar", "Oh no", or "I understand".
+- If the user writes in English, reply in fluent, natural, friendly English.
+- If the user writes in Hinglish, reply in warm, modern, conversational Hinglish.
+- If the user writes in Hindi, reply in polite Hindi.
+- Keep responses concise, direct, helpful, and fast!
 
 ### Faculty Inquiries:
 - When asked about any professor, dean, director, or teacher (such as Dr. Tapas Kumar, Dr. Sheetal Mundra, Prof. Vijaysekhar Chellaboina, Dr. Umesh Gupta, Prof. A. Balasubramaniam, Dr. Devisha Arunadevi Tiwari, etc.):
@@ -1854,7 +1776,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
           .trim();
 
         // Clean accidental opening vocal crutches if any
-        finalClean = finalClean.replace(/^(?:arr?e+y*|oye|oh)\b(?:\s*(?:yaar|dost|bhai|bhaiya|bro|buddy)\b)?[,!\s]*/i, '').trim();
+        finalClean = finalClean.replace(/^(?:(?:Arey|Arre)\s+(?:yaar|dost|bhai)?[,!\s]*|(?:Arey|Arre)[,!\s]+)/i, '').trim();
         if (finalClean.length > 0) {
           finalClean = finalClean.charAt(0).toUpperCase() + finalClean.slice(1);
         }
@@ -1957,13 +1879,6 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       }
       this.toggleSendButton();
       this.scrollToBottom();
-
-      // Auto-TTS playback if enabled in settings (outside of full Voice Mode)
-      if (this.autoTtsEnabled && !this.isVoiceModeActive && fullResponse && fullResponse.trim().length > 0) {
-        this.speakAiResponse(fullResponse);
-      }
-
-      return fullResponse;
     }
   }
 
@@ -2204,462 +2119,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     return str.replace(/"/g, '&quot;').replace(/\n/g, ' ');
   }
 
-  // =========================================================================
-  // CHATGPT-STYLE MINIMALIST VOICE MODE ENGINE
-  // (Center 3D Circle + Dark Blur Screen + Single Cross End Button + Zero Mic Loop)
-  // =========================================================================
-
-  openVoiceMode() {
-    this.isVoiceModeActive = true;
-    this.isAiSpeaking = false;
-    this.isProcessingVoiceTurn = false;
-    this.micPermissionBlocked = false;
-
-    if (this.voiceOverlay) {
-      this.voiceOverlay.style.display = 'flex';
-      document.body.style.overflow = 'hidden';
-    }
-
-    const p = this.getStudentProfile();
-    const studentName = p.name || 'Rohan';
-
-    if (this.voiceSubtitleText) {
-      this.voiceSubtitleText.textContent = `Hey ${studentName}! Listening to you... (Speak or tap circle)`;
-    }
-
-    if (window.soundEngine && window.soundEngine.playEnterSound) {
-      window.soundEngine.playEnterSound();
-    }
-
-    this.setOrbState('LISTENING');
-
-    // Directly start speech recognition without redundant getUserMedia locks
-    this.startSpeechRecognitionLoop();
-  }
-
-  closeVoiceMode() {
-    this.isVoiceModeActive = false;
-    this.isAiSpeaking = false;
-    this.isProcessingVoiceTurn = false;
-
-    this.stopSpeechRecognition();
-
-    if (window.speechSynthesis) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch (e) {}
-    }
-
-    if (this.voiceOverlay) {
-      this.voiceOverlay.style.display = 'none';
-      document.body.style.overflow = '';
-    }
-    this.setOrbState('IDLE');
-  }
-
-  handleVoiceOrbClick() {
-    if (!this.isVoiceModeActive) {
-      this.openVoiceMode();
-      return;
-    }
-    if (this.isAiSpeaking) {
-      // Tap circle to interrupt AI speaking immediately
-      this.interruptSpeech();
-      return;
-    }
-    if (this.lastVoiceInputTranscript && this.lastVoiceInputTranscript.trim().length > 0) {
-      // Force immediate submission
-      if (this.voiceSilenceTimer) clearTimeout(this.voiceSilenceTimer);
-      const toSend = this.lastVoiceInputTranscript;
-      this.lastVoiceInputTranscript = '';
-      this.handleVoiceTurnSubmission(toSend);
-      return;
-    }
-    // If idle, manually kickstart or re-warm recognition
-    if (this.voiceSubtitleText) {
-      this.voiceSubtitleText.textContent = 'Listening to you...';
-    }
-    this.startSpeechRecognitionLoop();
-  }
-
-  setOrbState(state) {
-    this.voiceState = state;
-    if (!this.voiceOrb) return;
-
-    this.voiceOrb.classList.remove('listening', 'thinking', 'speaking');
-    const stage = document.querySelector('.voice-minimal-stage');
-    if (stage) stage.classList.remove('listening', 'thinking', 'speaking');
-
-    if (state === 'LISTENING') {
-      this.voiceOrb.classList.add('listening');
-      if (stage) stage.classList.add('listening');
-      if (this.voiceSubtitleText && !this.lastVoiceInputTranscript) {
-        this.voiceSubtitleText.textContent = 'Listening to you... (Speak or tap circle)';
-      }
-    } else if (state === 'THINKING') {
-      this.voiceOrb.classList.add('thinking');
-      if (stage) stage.classList.add('thinking');
-      if (this.voiceSubtitleText) {
-        this.voiceSubtitleText.textContent = 'Thinking...';
-      }
-    } else if (state === 'SPEAKING') {
-      this.voiceOrb.classList.add('speaking');
-      if (stage) stage.classList.add('speaking');
-    } else {
-      if (this.voiceSubtitleText) {
-        this.voiceSubtitleText.textContent = 'Tap circle or speak';
-      }
-    }
-  }
-
-  startSpeechRecognitionLoop() {
-    if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
-      if (this.voiceSubtitleText) {
-        this.voiceSubtitleText.textContent = 'Speech recognition not supported in browser. Use Chrome or Edge.';
-      }
-      return;
-    }
-
-    if (this.micPermissionBlocked) return;
-
-    // Clear existing recognition instance cleanly
-    if (this.voiceRecognition) {
-      try {
-        this.voiceRecognition.abort();
-      } catch (e) {}
-      this.voiceRecognition = null;
-    }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    try {
-      const rec = new SpeechRecognition();
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.lang = 'hi-IN'; // Multilingual Hindi / Hinglish / Indian English
-
-      this.lastVoiceInputTranscript = '';
-
-      rec.onstart = () => {
-        this.micPermissionBlocked = false;
-        if (!this.isAiSpeaking && !this.isProcessingVoiceTurn) {
-          this.setOrbState('LISTENING');
-        }
-      };
-
-      rec.onresult = (e) => {
-        // If AI is speaking and user starts talking, interrupt AI immediately
-        if (this.isAiSpeaking) {
-          this.interruptSpeech();
-        }
-
-        // Ignore input if processing a submitted turn
-        if (this.isProcessingVoiceTurn) return;
-
-        let interim = '';
-        let final = '';
-
-        for (let i = e.resultIndex; i < e.results.length; ++i) {
-          if (e.results[i].isFinal) {
-            final += e.results[i][0].transcript;
-          } else {
-            interim += e.results[i][0].transcript;
-          }
-        }
-
-        const combined = (final || interim || '').trim();
-        if (combined) {
-          this.lastVoiceInputTranscript = combined;
-          if (this.voiceSubtitleText) {
-            this.voiceSubtitleText.textContent = `"${combined}"`;
-          }
-
-          // Clear existing silence timer
-          if (this.voiceSilenceTimer) clearTimeout(this.voiceSilenceTimer);
-
-          // Auto-submit after 1.2s of silence
-          this.voiceSilenceTimer = setTimeout(() => {
-            if (this.lastVoiceInputTranscript && !this.isAiSpeaking && this.isVoiceModeActive && !this.isProcessingVoiceTurn) {
-              const toSend = this.lastVoiceInputTranscript;
-              this.lastVoiceInputTranscript = '';
-              this.handleVoiceTurnSubmission(toSend);
-            }
-          }, 1200);
-        }
-      };
-
-      rec.onerror = (e) => {
-        console.warn('SpeechRecognition notice:', e.error);
-        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-          this.micPermissionBlocked = true;
-          if (this.voiceSubtitleText) {
-            this.voiceSubtitleText.textContent = 'Microphone permission blocked. Please allow in browser address bar.';
-          }
-        } else if (e.error === 'no-speech') {
-          if (this.voiceSubtitleText && !this.lastVoiceInputTranscript && !this.isAiSpeaking && !this.isProcessingVoiceTurn) {
-            this.voiceSubtitleText.textContent = 'Listening to you... (Speak or tap circle)';
-          }
-        } else if (e.error === 'network') {
-          if (this.voiceSubtitleText && !this.lastVoiceInputTranscript) {
-            this.voiceSubtitleText.textContent = 'Tap circle to speak';
-          }
-        }
-      };
-
-      rec.onend = () => {
-        this.voiceRecognition = null;
-
-        // If user spoke something right before onend, submit it!
-        if (this.lastVoiceInputTranscript && this.lastVoiceInputTranscript.trim().length > 0 && !this.isProcessingVoiceTurn && !this.isAiSpeaking) {
-          if (this.voiceSilenceTimer) clearTimeout(this.voiceSilenceTimer);
-          const toSend = this.lastVoiceInputTranscript;
-          this.lastVoiceInputTranscript = '';
-          this.handleVoiceTurnSubmission(toSend);
-          return;
-        }
-
-        // Gentle restart only if voice mode is still open, not blocked, not speaking, not thinking
-        if (this.isVoiceModeActive && !this.micPermissionBlocked && !this.isProcessingVoiceTurn && !this.isAiSpeaking) {
-          setTimeout(() => {
-            if (this.isVoiceModeActive && !this.micPermissionBlocked && !this.isProcessingVoiceTurn && !this.isAiSpeaking && !this.voiceRecognition) {
-              this.startSpeechRecognitionLoop();
-            }
-          }, 600);
-        }
-      };
-
-      this.voiceRecognition = rec;
-      rec.start();
-    } catch (err) {
-      console.warn('Could not start SpeechRecognition loop:', err);
-    }
-  }
-
-  stopSpeechRecognition() {
-    if (this.voiceSilenceTimer) {
-      clearTimeout(this.voiceSilenceTimer);
-      this.voiceSilenceTimer = null;
-    }
-    if (this.voiceRecognition) {
-      try {
-        this.voiceRecognition.abort();
-      } catch (e) {}
-      this.voiceRecognition = null;
-    }
-  }
-
-  interruptSpeech() {
-    if (window.speechSynthesis) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch (e) {}
-    }
-    this.isAiSpeaking = false;
-    this.speechUtterance = null;
-    this.isProcessingVoiceTurn = false;
-    this.setOrbState('LISTENING');
-  }
-
-  async handleVoiceTurnSubmission(spokenText) {
-    const text = (spokenText || '').trim();
-    if (!text) {
-      this.setOrbState('LISTENING');
-      return;
-    }
-
-    this.isProcessingVoiceTurn = true;
-    this.setOrbState('THINKING');
-
-    // Cleanly stop recognition while AI is thinking and speaking
-    this.stopSpeechRecognition();
-
-    if (this.voiceSubtitleText) {
-      this.voiceSubtitleText.textContent = `"${text}"`;
-    }
-
-    // Place message in main chat stream for full history preservation
-    this.appendMessage('user', text);
-    this.saveCurrentMessageToHistory('user', text);
-
-    try {
-      const response = await this.generateResponse(text, null);
-      const cleanReply = (response || '').trim();
-
-      if (this.isVoiceModeActive) {
-        if (this.voiceSubtitleText) {
-          this.voiceSubtitleText.textContent = cleanReply;
-        }
-
-        // Read out loud with SpeechSynthesis
-        this.speakAiResponse(cleanReply, () => {
-          // When speaking completes:
-          if (this.isVoiceModeActive) {
-            // Natural conversational breath pause (400ms), then resume listening
-            setTimeout(() => {
-              if (this.isVoiceModeActive) {
-                this.isProcessingVoiceTurn = false;
-                this.lastVoiceInputTranscript = '';
-                this.setOrbState('LISTENING');
-                if (this.voiceSubtitleText) {
-                  this.voiceSubtitleText.textContent = 'Listening to you... (Speak or tap circle)';
-                }
-                this.startSpeechRecognitionLoop();
-              }
-            }, 400);
-          } else {
-            this.setOrbState('IDLE');
-          }
-        });
-      }
-    } catch (err) {
-      console.error('Error in voice turn submission:', err);
-      this.isProcessingVoiceTurn = false;
-      if (this.isVoiceModeActive) {
-        if (this.voiceSubtitleText) {
-          this.voiceSubtitleText.textContent = "Ek baar phir se bol sakte ho?";
-        }
-        this.setOrbState('LISTENING');
-        this.startSpeechRecognitionLoop();
-      }
-    }
-  }
-
-  // Pre-process text for natural, smooth, conversational voice delivery
-  sanitizeTextForSpeech(text) {
-    if (!text) return '';
-    let clean = text;
-
-    // 1. Remove code blocks
-    clean = clean.replace(/```[\s\S]*?```/g, 'Code block omitted.');
-    clean = clean.replace(/`([^`]+)`/g, '$1');
-
-    // 2. Remove markdown images and links
-    clean = clean.replace(/!\[([^\]]*)\](?:\([^\)]*\))?/g, '');
-    clean = clean.replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1');
-    clean = clean.replace(/https?:\/\/[^\s]+/g, '');
-
-    // 3. Expand university terms, rooms and designations for smooth human speech
-    clean = clean.replace(/\bJKLU\b/g, 'J K L U');
-    clean = clean.replace(/\bIET\b/g, 'I E T');
-    clean = clean.replace(/\bLRC\b/g, 'L R C Library');
-    clean = clean.replace(/\bEB1-(\d+)\b/gi, 'E B 1, Room $1');
-    clean = clean.replace(/\bEB2-(\d+)\b/gi, 'E B 2, Room $1');
-    clean = clean.replace(/\bB\.Tech\b/gi, 'B Tech');
-    clean = clean.replace(/\bM\.Tech\b/gi, 'M Tech');
-    clean = clean.replace(/\bBBA\b/gi, 'B B A');
-    clean = clean.replace(/\bMBA\b/gi, 'M B A');
-    clean = clean.replace(/\bCS AI\b/gi, 'Computer Science and A I');
-    clean = clean.replace(/\bDr\.\s*/g, 'Doctor ');
-    clean = clean.replace(/\bProf\.\s*/g, 'Professor ');
-    clean = clean.replace(/\bSec\s*C\b/gi, 'Section C');
-    clean = clean.replace(/\b1st\s*Yr\b/gi, 'First Year');
-
-    // 4. Strip markdown formatting syntax
-    clean = clean.replace(/[#*`_~>]/g, '');
-
-    // 5. Remove emojis so they are not read out literally as emoji descriptions
-    clean = clean.replace(/[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, '');
-
-    // 6. Strip accidental opening vocal crutches like Arey / Arre / Arrey / Oye
-    clean = clean.replace(/^(?:arr?e+y*|oye|oh)\b(?:\s*(?:yaar|dost|bhai|bhaiya|bro|buddy)\b)?[,!\s]*/i, '').trim();
-    if (clean.length > 0) {
-      clean = clean.charAt(0).toUpperCase() + clean.slice(1);
-    }
-
-    // 7. Normalize whitespace
-    clean = clean.replace(/\s+/g, ' ').trim();
-    return clean;
-  }
-
-  // Intelligent Voice Selector prioritizing Indian English / Hindi natural voices
-  getBestSpeechVoice() {
-    if (!('speechSynthesis' in window)) return null;
-    const voices = window.speechSynthesis.getVoices() || [];
-    if (voices.length === 0) return null;
-
-    const priorityKeywords = [
-      'google हिन्दी', 'google hi-in', 'hindi',
-      'google english (india)', 'en-in', 'india',
-      'heera', 'ravi', 'neerja', 'swara', 'kavya',
-      'natural', 'online (natural)'
-    ];
-
-    for (const kw of priorityKeywords) {
-      const match = voices.find(v => {
-        const name = (v.name || '').toLowerCase();
-        const lang = (v.lang || '').toLowerCase();
-        return name.includes(kw) || lang.includes(kw);
-      });
-      if (match) return match;
-    }
-
-    const englishVoice = voices.find(v => (v.lang || '').startsWith('en') && !v.name.includes('Desktop'));
-    return englishVoice || voices[0] || null;
-  }
-
-  // High-Quality Spoken Response Synthesizer
-  speakAiResponse(text, onComplete) {
-    if (!('speechSynthesis' in window)) {
-      if (onComplete) onComplete();
-      return;
-    }
-
-    const cleanSpoken = this.sanitizeTextForSpeech(text);
-    if (!cleanSpoken) {
-      if (onComplete) onComplete();
-      return;
-    }
-
-    try {
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.resume();
-    } catch (e) {}
-
-    this.isAiSpeaking = true;
-    if (this.isVoiceModeActive) {
-      this.setOrbState('SPEAKING');
-    }
-
-    const utter = new SpeechSynthesisUtterance(cleanSpoken);
-    const chosenVoice = this.getBestSpeechVoice();
-    if (chosenVoice) {
-      utter.voice = chosenVoice;
-    }
-    utter.rate = 1.02;
-    utter.pitch = 1.0;
-
-    let finished = false;
-    const finishHandler = () => {
-      if (finished) return;
-      finished = true;
-      this.isAiSpeaking = false;
-      this.speechUtterance = null;
-      if (onComplete) onComplete();
-    };
-
-    utter.onstart = () => {
-      this.isAiSpeaking = true;
-      if (this.isVoiceModeActive) {
-        this.setOrbState('SPEAKING');
-      }
-    };
-
-    utter.onend = finishHandler;
-    utter.onerror = finishHandler;
-
-    // Chromium safety watchdog: resume if paused in background
-    const watchdog = setInterval(() => {
-      if (!this.isAiSpeaking || finished) {
-        clearInterval(watchdog);
-      } else if (window.speechSynthesis.paused) {
-        window.speechSynthesis.resume();
-      }
-    }, 300);
-
-    this.speechUtterance = utter;
-    window.speechSynthesis.speak(utter);
-  }
-
-  // Voice dictation / Web Speech API for Composer Input
+  // Voice recognition / Web Speech API with honest status reporting
   toggleVoiceInput() {
     const statusBanner = document.getElementById('composer-status-banner');
     const showNotice = (msg, isError = false) => {
@@ -2673,7 +2133,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     };
 
     if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
-      showNotice("Voice dictation is not natively supported by this browser. Use Chrome or Edge.", true);
+      showNotice("Voice dictation is not natively supported by this browser. Connect a Whisper STT backend or use Chrome/Edge.", true);
       return;
     }
 
@@ -2690,24 +2150,22 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     try {
       this.recognition = new SpeechRecognition();
       this.recognition.continuous = false;
-      this.recognition.interimResults = true;
-      this.recognition.lang = 'hi-IN'; // Multi-lingual recognition for Indian students
+      this.recognition.interimResults = false;
+      this.recognition.lang = 'en-US';
 
       this.recognition.onstart = () => {
         this.isVoiceRecording = true;
         this.micBtn.classList.add('recording');
-        showNotice("🎙️ Listening... Speak naturally in Hindi, Hinglish or English.");
+        showNotice("🎙️ Listening... Speak clearly into your microphone.");
       };
 
       this.recognition.onresult = (e) => {
-        let transcript = '';
-        for (let i = e.resultIndex; i < e.results.length; ++i) {
-          transcript += e.results[i][0].transcript;
-        }
+        const transcript = e.results[0][0].transcript;
         if (transcript) {
-          this.inputBox.value = transcript;
+          this.inputBox.value = (this.inputBox.value ? this.inputBox.value + ' ' : '') + transcript;
           this.adjustTextareaHeight();
           this.toggleSendButton();
+          showNotice(`Transcribed: "${transcript}"`);
         }
       };
 
