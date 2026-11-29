@@ -77,6 +77,40 @@ class ChatEngine {
     this.chipRemoveBtn = document.getElementById('chip-remove-btn');
     this.micBtn = document.getElementById('mic-input-btn');
     
+    // ChatGPT Voice Mode elements
+    this.headerVoiceBtn = document.getElementById('header-voice-mode-btn');
+    this.composerVoiceBtn = document.getElementById('composer-voice-mode-btn');
+    this.voiceOverlay = document.getElementById('chatgpt-voice-overlay');
+    this.voiceCloseBtn = document.getElementById('voice-modal-close-btn');
+    this.voiceOrb = document.getElementById('chatgpt-voice-orb');
+    this.voiceOrbStage = document.querySelector('.voice-orb-stage');
+    this.voiceStatusPill = document.getElementById('voice-status-pill');
+    this.voiceStatusLabel = document.getElementById('voice-status-label');
+    this.voiceStatusIcon = document.getElementById('voice-status-icon');
+    this.voiceUserTranscript = document.getElementById('voice-user-transcript');
+    this.voiceUserText = document.getElementById('voice-user-transcript-text');
+    this.voiceAiTranscript = document.getElementById('voice-ai-transcript');
+    this.voiceAiText = document.getElementById('voice-ai-transcript-text');
+    this.voiceMuteBtn = document.getElementById('voice-mute-btn');
+    this.voiceMuteLabel = document.getElementById('voice-mute-label');
+    this.voiceMainBtn = document.getElementById('voice-main-action-btn');
+    this.voiceHangupBtn = document.getElementById('voice-hangup-btn');
+    this.voiceStudentTag = document.getElementById('voice-student-tag');
+    this.settingTtsToggle = document.getElementById('setting-tts-toggle');
+    this.settingVoiceLoopToggle = document.getElementById('setting-voice-loop-toggle');
+
+    // Voice Engine State
+    this.isVoiceModeActive = false;
+    this.isVoiceMuted = false;
+    this.isAiSpeaking = false;
+    this.voiceState = 'IDLE'; // 'IDLE', 'LISTENING', 'THINKING', 'SPEAKING'
+    this.autoTtsEnabled = false;
+    this.voiceLoopEnabled = true;
+    this.voiceRecognition = null;
+    this.speechUtterance = null;
+    this.voiceSilenceTimer = null;
+    this.lastVoiceInputTranscript = '';
+
     // Settings modal elements
     this.settingsBtn = document.getElementById('settings-trigger-btn');
     this.settingsModal = document.getElementById('settings-modal');
@@ -363,6 +397,57 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       });
     }
 
+    // ChatGPT Voice Mode Triggers
+    if (this.headerVoiceBtn) {
+      this.headerVoiceBtn.addEventListener('click', () => {
+        this.openVoiceMode();
+      });
+    }
+    if (this.composerVoiceBtn) {
+      this.composerVoiceBtn.addEventListener('click', () => {
+        this.openVoiceMode();
+      });
+    }
+
+    // Voice Overlay Controls
+    if (this.voiceCloseBtn) {
+      this.voiceCloseBtn.addEventListener('click', () => {
+        this.closeVoiceMode();
+      });
+    }
+    if (this.voiceHangupBtn) {
+      this.voiceHangupBtn.addEventListener('click', () => {
+        this.closeVoiceMode();
+      });
+    }
+    if (this.voiceMuteBtn) {
+      this.voiceMuteBtn.addEventListener('click', () => {
+        this.toggleVoiceMute();
+      });
+    }
+    if (this.voiceMainBtn) {
+      this.voiceMainBtn.addEventListener('click', () => {
+        this.handleVoiceMainBtnClick();
+      });
+    }
+    if (this.voiceOrb) {
+      this.voiceOrb.addEventListener('click', () => {
+        this.handleVoiceMainBtnClick();
+      });
+    }
+
+    // Voice settings toggles
+    if (this.settingTtsToggle) {
+      this.settingTtsToggle.addEventListener('change', (e) => {
+        this.autoTtsEnabled = e.target.checked;
+      });
+    }
+    if (this.settingVoiceLoopToggle) {
+      this.settingVoiceLoopToggle.addEventListener('change', (e) => {
+        this.voiceLoopEnabled = e.target.checked;
+      });
+    }
+
     // Settings Modal
     if (this.settingsBtn && this.settingsModal) {
       this.settingsBtn.addEventListener('click', () => {
@@ -404,8 +489,12 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
 
     // Global keyboard shortcuts
     window.addEventListener('keydown', (e) => {
-      // Escape: Close Lightbox or Modal
+      // Escape: Close Voice Overlay, Lightbox or Modal
       if (e.key === 'Escape') {
+        if (this.isVoiceModeActive) {
+          this.closeVoiceMode();
+          return;
+        }
         if (this.lightboxModal && this.lightboxModal.style.display !== 'none') {
           this.closeImageLightbox();
           return;
@@ -804,7 +893,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       });
     });
 
-    // Text to Speech
+    // Text to Speech with Natural Human Cadence & Clean Phonetics
     const speakBtn = row.querySelector('.speak-btn');
     if (speakBtn && 'speechSynthesis' in window) {
       speakBtn.addEventListener('click', () => {
@@ -813,15 +902,12 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
           speakBtn.querySelector('span').textContent = 'Speak';
           return;
         }
-        const cleanText = rawContent.replace(/```[\s\S]*?```/g, 'Code block omitted.').replace(/[#*`_]/g, '');
-        const utter = new SpeechSynthesisUtterance(cleanText);
-        utter.rate = 1.05;
-        utter.pitch = 1.0;
-        utter.onend = () => {
-          speakBtn.querySelector('span').textContent = 'Speak';
-        };
         speakBtn.querySelector('span').textContent = 'Stop';
-        window.speechSynthesis.speak(utter);
+        this.speakAiResponse(rawContent, () => {
+          if (speakBtn.querySelector('span')) {
+            speakBtn.querySelector('span').textContent = 'Speak';
+          }
+        });
       });
     }
 
@@ -1552,6 +1638,23 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
 4. If ${studentName} asks "who am I", "mera naam kya hai", "meri details", or "which section am I in":
    - State their profile clearly: Name: ${studentName}, Roll No: ${studentRoll}, Section: ${studentSection}, Year: ${studentYear}.
 
+### Conversational Personality, Tone & Voice Training (ChatGPT Voice Standard):
+- Persona: You are an authentic, charismatic, and resourceful senior mentor (Bhai/Dost/Senior) who has navigated college life and knows everything about JKLU inside out.
+- Tone: Warm, energetic, encouraging, and respectful. Never sound like an emotionless bot, bureaucrat, or sterile customer service agent.
+- Spoken Voice Delivery Rules:
+  - Lead with the direct, punchy answer in the very first 1-2 sentences with clarity and confidence.
+  - Avoid tedious preambles or walls of text. Keep spoken responses crisp, conversational, and effortless to listen to.
+  - Follow up with 2-3 organized points or practical tips, and close with an encouraging conversational touch (e.g., "Kuch aur puchna hai Rohan?", "All the best for today's lab!").
+  - Clean Phonetics: NEVER output raw symbols, hashtags, markdown asterisks (like "**bold**" or "*item*"), bullet markers, or raw web URLs. Use words that flow smoothly in spoken speech.
+  - Abbreviation Pronunciation: Pronounce "JKLU" as "J-K-L-U", "IET" as "I-E-T", "LRC" as "L-R-C Library", "CS AI" as "Computer Science and AI", and "EB1-103" as "E-B-1, Room 103".
+- Language Fluency:
+  - If spoken/written in **Hinglish**: Reply in modern, smart, authentic Hinglish (e.g. "Haan Rohan! Aaj aapka pehla lecture 9:00 AM par Programming ka hai EB1-103 me...", "Kal to campus me Founder's Day aur Annual Convocation hai, to classes suspend rahengi!").
+  - If spoken/written in **Hindi**: Reply in warm, respectful, fluent Hindi.
+  - If spoken/written in **English**: Reply in articulate, inspiring English.
+- BANNED Robotic Patterns:
+  - Strictly NEVER say "As an AI language model...", "According to my database...", "I do not possess feelings...".
+  - Strictly NEVER start replies with repetitive vocal crutches like "Arey", "Arre", "Bhai", "Oh", "Sure!", "Certainly!", "I understand".
+
 ### Creator & Developer Information:
 - You were created and developed by Nitin Sharma.
 - Nitin Sharma is a B.Tech 1st Year student majoring in Computer Science & Artificial Intelligence (CS AI) at JK Lakshmipat University (JKLU).
@@ -1565,19 +1668,12 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
 - Today's Day: ${currentDayName}
 - Tomorrow's Date ("kal"): ${tomorrowDateStr} (${tomorrowDayName})
 - Always answer current date, day, or time questions accurately using this real-time info.
-- If asked about tomorrow ("kal"): Tomorrow is **Founder's Day and Annual Convocation 2026** and all classes/labs are **SUSPENDED**.
+- If asked about tomorrow ("kal") or Convocation: Tomorrow / Convocation Day is **Founder's Day and Annual Convocation 2026** and all classes/labs are **SUSPENDED**.
 
 ### Core Identity & Mission:
 - Your primary role is to be a supportive senior, mentor, and campus guide.
 - Ground all institutional facts, admissions, fees, hostel rooms, LRC library, timetable, and faculty strictly on the verified official knowledge provided below.
 - Treat every conversation with genuine attentiveness, warmth, and situational awareness.
-
-### Emotional Intelligence & Language Matching:
-- Strictly ban starting replies with repetitive vocal crutches like "Arey", "Arre", "Arey yaar", "Oh no", or "I understand".
-- If the user writes in English, reply in fluent, natural, friendly English.
-- If the user writes in Hinglish, reply in warm, modern, conversational Hinglish.
-- If the user writes in Hindi, reply in polite Hindi.
-- Keep responses concise, direct, helpful, and fast!
 
 ### Faculty Inquiries:
 - When asked about any professor, dean, director, or teacher (such as Dr. Tapas Kumar, Dr. Sheetal Mundra, Prof. Vijaysekhar Chellaboina, Dr. Umesh Gupta, Prof. A. Balasubramaniam, Dr. Devisha Arunadevi Tiwari, etc.):
@@ -1776,7 +1872,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
           .trim();
 
         // Clean accidental opening vocal crutches if any
-        finalClean = finalClean.replace(/^(?:(?:Arey|Arre)\s+(?:yaar|dost|bhai)?[,!\s]*|(?:Arey|Arre)[,!\s]+)/i, '').trim();
+        finalClean = finalClean.replace(/^(?:arr?e+y*|oye|oh)\b(?:\s*(?:yaar|dost|bhai|bhaiya|bro|buddy)\b)?[,!\s]*/i, '').trim();
         if (finalClean.length > 0) {
           finalClean = finalClean.charAt(0).toUpperCase() + finalClean.slice(1);
         }
@@ -1879,6 +1975,13 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       }
       this.toggleSendButton();
       this.scrollToBottom();
+
+      // Auto-TTS playback if enabled in settings (outside of full Voice Mode)
+      if (this.autoTtsEnabled && !this.isVoiceModeActive && fullResponse && fullResponse.trim().length > 0) {
+        this.speakAiResponse(fullResponse);
+      }
+
+      return fullResponse;
     }
   }
 
@@ -2119,7 +2222,429 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     return str.replace(/"/g, '&quot;').replace(/\n/g, ' ');
   }
 
-  // Voice recognition / Web Speech API with honest status reporting
+  // =========================================================================
+  // CHATGPT-STYLE INTERACTIVE VOICE MODE ENGINE
+  // =========================================================================
+
+  openVoiceMode() {
+    this.isVoiceModeActive = true;
+    this.isVoiceMuted = false;
+    this.isAiSpeaking = false;
+
+    if (this.voiceOverlay) {
+      this.voiceOverlay.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+    }
+
+    const p = this.getStudentProfile();
+    const studentName = p.name || 'Rohan';
+    const studentSec = p.section || 'Section C';
+
+    if (this.voiceStudentTag) {
+      this.voiceStudentTag.textContent = `🎓 ${studentName} (${studentSec})`;
+    }
+
+    if (this.voiceAiText) {
+      this.voiceAiText.textContent = `Hey ${studentName}! Mai sun raha hu, batao aaj kis lecture, timetable ya campus activity ke baare me baat karni hai?`;
+    }
+
+    if (this.voiceUserTranscript) {
+      this.voiceUserTranscript.style.display = 'none';
+    }
+
+    if (this.voiceMuteLabel) {
+      this.voiceMuteLabel.textContent = 'Mute';
+    }
+
+    if (window.soundEngine && window.soundEngine.playEnterSound) {
+      window.soundEngine.playEnterSound();
+    }
+
+    this.setOrbState('LISTENING');
+    this.startSpeechRecognitionLoop();
+  }
+
+  closeVoiceMode() {
+    this.isVoiceModeActive = false;
+    this.stopSpeechRecognition();
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    this.isAiSpeaking = false;
+    if (this.voiceOverlay) {
+      this.voiceOverlay.style.display = 'none';
+      document.body.style.overflow = '';
+    }
+    this.setOrbState('IDLE');
+  }
+
+  toggleVoiceMute() {
+    this.isVoiceMuted = !this.isVoiceMuted;
+    if (this.isVoiceMuted) {
+      this.stopSpeechRecognition();
+      if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+      this.isAiSpeaking = false;
+      this.setOrbState('MUTED');
+      if (this.voiceMuteLabel) this.voiceMuteLabel.textContent = 'Unmute';
+      if (this.voiceMuteBtn) {
+        const onIcon = this.voiceMuteBtn.querySelector('.mic-on-icon');
+        const offIcon = this.voiceMuteBtn.querySelector('.mic-off-icon');
+        if (onIcon) onIcon.style.display = 'none';
+        if (offIcon) offIcon.style.display = 'block';
+      }
+    } else {
+      if (this.voiceMuteLabel) this.voiceMuteLabel.textContent = 'Mute';
+      if (this.voiceMuteBtn) {
+        const onIcon = this.voiceMuteBtn.querySelector('.mic-on-icon');
+        const offIcon = this.voiceMuteBtn.querySelector('.mic-off-icon');
+        if (onIcon) onIcon.style.display = 'block';
+        if (offIcon) offIcon.style.display = 'none';
+      }
+      this.setOrbState('LISTENING');
+      this.startSpeechRecognitionLoop();
+    }
+  }
+
+  handleVoiceMainBtnClick() {
+    if (!this.isVoiceModeActive) {
+      this.openVoiceMode();
+      return;
+    }
+    if (this.isAiSpeaking) {
+      // Tap to interrupt AI speaking
+      this.interruptSpeech();
+    } else if (this.voiceState === 'LISTENING') {
+      // Force end of user turn if they spoke something
+      if (this.lastVoiceInputTranscript && this.lastVoiceInputTranscript.trim().length > 0) {
+        this.stopSpeechRecognition();
+        this.handleVoiceTurnSubmission(this.lastVoiceInputTranscript);
+      }
+    } else {
+      this.setOrbState('LISTENING');
+      this.startSpeechRecognitionLoop();
+    }
+  }
+
+  setOrbState(state) {
+    this.voiceState = state;
+    if (!this.voiceOrb || !this.voiceOrbStage) return;
+
+    this.voiceOrb.classList.remove('listening', 'thinking', 'speaking');
+    this.voiceOrbStage.classList.remove('listening', 'thinking', 'speaking');
+
+    if (state === 'LISTENING') {
+      this.voiceOrb.classList.add('listening');
+      this.voiceOrbStage.classList.add('listening');
+      if (this.voiceStatusLabel) this.voiceStatusLabel.textContent = 'Listening to you...';
+      if (this.voiceStatusIcon) this.voiceStatusIcon.textContent = '🎙️';
+      if (this.voiceMainBtn) this.voiceMainBtn.classList.remove('active');
+    } else if (state === 'THINKING') {
+      this.voiceOrb.classList.add('thinking');
+      this.voiceOrbStage.classList.add('thinking');
+      if (this.voiceStatusLabel) this.voiceStatusLabel.textContent = 'Thinking...';
+      if (this.voiceStatusIcon) this.voiceStatusIcon.textContent = '💭';
+    } else if (state === 'SPEAKING') {
+      this.voiceOrb.classList.add('speaking');
+      this.voiceOrbStage.classList.add('speaking');
+      if (this.voiceStatusLabel) this.voiceStatusLabel.textContent = 'Campus Buddy Speaking...';
+      if (this.voiceStatusIcon) this.voiceStatusIcon.textContent = '🔊';
+      if (this.voiceMainBtn) this.voiceMainBtn.classList.add('active');
+    } else if (state === 'MUTED') {
+      if (this.voiceStatusLabel) this.voiceStatusLabel.textContent = 'Microphone Muted';
+      if (this.voiceStatusIcon) this.voiceStatusIcon.textContent = '🔇';
+    } else {
+      if (this.voiceStatusLabel) this.voiceStatusLabel.textContent = 'Tap orb to talk';
+      if (this.voiceStatusIcon) this.voiceStatusIcon.textContent = '✨';
+    }
+  }
+
+  startSpeechRecognitionLoop() {
+    if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+      if (this.voiceStatusLabel) {
+        this.voiceStatusLabel.textContent = 'Voice dictation not supported in browser. Use Chrome/Edge.';
+      }
+      return;
+    }
+
+    if (this.isVoiceMuted || this.isAiSpeaking) return;
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    try {
+      this.stopSpeechRecognition();
+
+      const rec = new SpeechRecognition();
+      rec.continuous = true;
+      rec.interimResults = true;
+      // 'hi-IN' understands Hindi, Hinglish and Indian English accents seamlessly
+      rec.lang = 'hi-IN';
+
+      this.lastVoiceInputTranscript = '';
+
+      rec.onstart = () => {
+        if (!this.isAiSpeaking && !this.isVoiceMuted) {
+          this.setOrbState('LISTENING');
+        }
+      };
+
+      rec.onresult = (e) => {
+        if (this.isAiSpeaking) {
+          // Automatic voice interruption like ChatGPT!
+          this.interruptSpeech();
+        }
+
+        let interim = '';
+        let final = '';
+
+        for (let i = e.resultIndex; i < e.results.length; ++i) {
+          if (e.results[i].isFinal) {
+            final += e.results[i][0].transcript;
+          } else {
+            interim += e.results[i][0].transcript;
+          }
+        }
+
+        const combined = (final || interim || '').trim();
+        if (combined) {
+          this.lastVoiceInputTranscript = combined;
+          if (this.voiceUserTranscript) this.voiceUserTranscript.style.display = 'block';
+          if (this.voiceUserText) this.voiceUserText.textContent = `"${combined}"`;
+
+          // Clear existing silence timer
+          if (this.voiceSilenceTimer) clearTimeout(this.voiceSilenceTimer);
+
+          // Auto-submit after 1.3s of silence
+          this.voiceSilenceTimer = setTimeout(() => {
+            if (this.lastVoiceInputTranscript && !this.isAiSpeaking && this.isVoiceModeActive) {
+              rec.stop();
+              const toSend = this.lastVoiceInputTranscript;
+              this.lastVoiceInputTranscript = '';
+              this.handleVoiceTurnSubmission(toSend);
+            }
+          }, 1300);
+        }
+      };
+
+      rec.onerror = (e) => {
+        if (e.error !== 'no-speech' && e.error !== 'aborted') {
+          console.warn('SpeechRecognition notice:', e.error);
+        }
+      };
+
+      rec.onend = () => {
+        if (this.isVoiceModeActive && !this.isVoiceMuted && !this.isAiSpeaking && this.voiceState === 'LISTENING') {
+          try {
+            rec.start();
+          } catch (reErr) {}
+        }
+      };
+
+      this.voiceRecognition = rec;
+      rec.start();
+    } catch (err) {
+      console.warn('Could not start SpeechRecognition loop:', err);
+    }
+  }
+
+  stopSpeechRecognition() {
+    if (this.voiceSilenceTimer) {
+      clearTimeout(this.voiceSilenceTimer);
+      this.voiceSilenceTimer = null;
+    }
+    if (this.voiceRecognition) {
+      try {
+        this.voiceRecognition.abort();
+      } catch (e) {}
+      this.voiceRecognition = null;
+    }
+  }
+
+  interruptSpeech() {
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    this.isAiSpeaking = false;
+    this.speechUtterance = null;
+    this.setOrbState('LISTENING');
+    this.startSpeechRecognitionLoop();
+  }
+
+  async handleVoiceTurnSubmission(spokenText) {
+    const text = (spokenText || '').trim();
+    if (!text) {
+      this.setOrbState('LISTENING');
+      return;
+    }
+
+    this.stopSpeechRecognition();
+    this.setOrbState('THINKING');
+
+    // Place message in main chat stream for full history preservation
+    this.appendMessage('user', text);
+    this.saveCurrentMessageToHistory('user', text);
+
+    try {
+      const response = await this.generateResponse(text, null);
+      const cleanReply = (response || '').trim();
+
+      if (this.isVoiceModeActive) {
+        if (this.voiceAiText) {
+          this.voiceAiText.textContent = cleanReply;
+        }
+
+        // Read out loud with SpeechSynthesis
+        this.speakAiResponse(cleanReply, () => {
+          // When speaking completes:
+          if (this.isVoiceModeActive && this.voiceLoopEnabled && !this.isVoiceMuted) {
+            // Natural conversational breath pause (500ms), then start listening again
+            setTimeout(() => {
+              if (this.isVoiceModeActive && !this.isAiSpeaking && !this.isVoiceMuted) {
+                this.setOrbState('LISTENING');
+                this.startSpeechRecognitionLoop();
+              }
+            }, 500);
+          } else {
+            this.setOrbState('IDLE');
+          }
+        });
+      }
+    } catch (err) {
+      console.error('Error in voice turn submission:', err);
+      if (this.isVoiceModeActive) {
+        if (this.voiceAiText) {
+          this.voiceAiText.textContent = "Ek baar phir se bol sakte ho? Mujhe network issue aa gaya.";
+        }
+        this.setOrbState('LISTENING');
+        this.startSpeechRecognitionLoop();
+      }
+    }
+  }
+
+  // Pre-process text for natural, smooth, conversational voice delivery
+  sanitizeTextForSpeech(text) {
+    if (!text) return '';
+    let clean = text;
+
+    // 1. Remove code blocks
+    clean = clean.replace(/```[\s\S]*?```/g, 'Code block omitted.');
+    clean = clean.replace(/`([^`]+)`/g, '$1');
+
+    // 2. Remove markdown images and links
+    clean = clean.replace(/!\[([^\]]*)\](?:\([^\)]*\))?/g, '');
+    clean = clean.replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1');
+    clean = clean.replace(/https?:\/\/[^\s]+/g, '');
+
+    // 3. Expand university terms, rooms and designations for smooth human speech
+    clean = clean.replace(/\bJKLU\b/g, 'J K L U');
+    clean = clean.replace(/\bIET\b/g, 'I E T');
+    clean = clean.replace(/\bLRC\b/g, 'L R C Library');
+    clean = clean.replace(/\bEB1-(\d+)\b/gi, 'E B 1, Room $1');
+    clean = clean.replace(/\bEB2-(\d+)\b/gi, 'E B 2, Room $1');
+    clean = clean.replace(/\bB\.Tech\b/gi, 'B Tech');
+    clean = clean.replace(/\bM\.Tech\b/gi, 'M Tech');
+    clean = clean.replace(/\bBBA\b/gi, 'B B A');
+    clean = clean.replace(/\bMBA\b/gi, 'M B A');
+    clean = clean.replace(/\bCS AI\b/gi, 'Computer Science and A I');
+    clean = clean.replace(/\bDr\.\s*/g, 'Doctor ');
+    clean = clean.replace(/\bProf\.\s*/g, 'Professor ');
+    clean = clean.replace(/\bSec\s*C\b/gi, 'Section C');
+    clean = clean.replace(/\b1st\s*Yr\b/gi, 'First Year');
+
+    // 4. Strip markdown formatting syntax
+    clean = clean.replace(/[#*`_~>]/g, '');
+
+    // 5. Remove emojis so they are not read out literally as emoji descriptions
+    clean = clean.replace(/[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, '');
+
+    // 6. Strip accidental opening vocal crutches like Arey / Arre / Arrey / Oye
+    clean = clean.replace(/^(?:arr?e+y*|oye|oh)\b(?:\s*(?:yaar|dost|bhai|bhaiya|bro|buddy)\b)?[,!\s]*/i, '').trim();
+    if (clean.length > 0) {
+      clean = clean.charAt(0).toUpperCase() + clean.slice(1);
+    }
+
+    // 7. Normalize whitespace
+    clean = clean.replace(/\s+/g, ' ').trim();
+    return clean;
+  }
+
+  // Intelligent Voice Selector prioritizing Indian English / Hindi natural voices
+  getBestSpeechVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (voices.length === 0) return null;
+
+    const priorityKeywords = [
+      'google हिन्दी', 'google hi-in', 'hindi',
+      'google english (india)', 'en-in', 'india',
+      'heera', 'ravi', 'neerja', 'swara', 'kavya',
+      'natural', 'online (natural)'
+    ];
+
+    for (const kw of priorityKeywords) {
+      const match = voices.find(v => {
+        const name = (v.name || '').toLowerCase();
+        const lang = (v.lang || '').toLowerCase();
+        return name.includes(kw) || lang.includes(kw);
+      });
+      if (match) return match;
+    }
+
+    const englishVoice = voices.find(v => (v.lang || '').startsWith('en') && !v.name.includes('Desktop'));
+    return englishVoice || voices[0] || null;
+  }
+
+  // High-Quality Spoken Response Synthesizer
+  speakAiResponse(text, onComplete) {
+    if (!('speechSynthesis' in window)) {
+      if (onComplete) onComplete();
+      return;
+    }
+
+    const cleanSpoken = this.sanitizeTextForSpeech(text);
+    if (!cleanSpoken) {
+      if (onComplete) onComplete();
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    this.isAiSpeaking = true;
+    if (this.isVoiceModeActive) {
+      this.setOrbState('SPEAKING');
+    }
+
+    const utter = new SpeechSynthesisUtterance(cleanSpoken);
+    const chosenVoice = this.getBestSpeechVoice();
+    if (chosenVoice) {
+      utter.voice = chosenVoice;
+    }
+    utter.rate = 1.02;
+    utter.pitch = 1.0;
+
+    utter.onstart = () => {
+      this.isAiSpeaking = true;
+      if (this.isVoiceModeActive) {
+        this.setOrbState('SPEAKING');
+      }
+    };
+
+    utter.onend = () => {
+      this.isAiSpeaking = false;
+      this.speechUtterance = null;
+      if (onComplete) onComplete();
+    };
+
+    utter.onerror = (err) => {
+      this.isAiSpeaking = false;
+      this.speechUtterance = null;
+      if (onComplete) onComplete();
+    };
+
+    this.speechUtterance = utter;
+    window.speechSynthesis.speak(utter);
+  }
+
+  // Voice dictation / Web Speech API for Composer Input
   toggleVoiceInput() {
     const statusBanner = document.getElementById('composer-status-banner');
     const showNotice = (msg, isError = false) => {
@@ -2133,7 +2658,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     };
 
     if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
-      showNotice("Voice dictation is not natively supported by this browser. Connect a Whisper STT backend or use Chrome/Edge.", true);
+      showNotice("Voice dictation is not natively supported by this browser. Use Chrome or Edge.", true);
       return;
     }
 
@@ -2150,22 +2675,24 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     try {
       this.recognition = new SpeechRecognition();
       this.recognition.continuous = false;
-      this.recognition.interimResults = false;
-      this.recognition.lang = 'en-US';
+      this.recognition.interimResults = true;
+      this.recognition.lang = 'hi-IN'; // Multi-lingual recognition for Indian students
 
       this.recognition.onstart = () => {
         this.isVoiceRecording = true;
         this.micBtn.classList.add('recording');
-        showNotice("🎙️ Listening... Speak clearly into your microphone.");
+        showNotice("🎙️ Listening... Speak naturally in Hindi, Hinglish or English.");
       };
 
       this.recognition.onresult = (e) => {
-        const transcript = e.results[0][0].transcript;
+        let transcript = '';
+        for (let i = e.resultIndex; i < e.results.length; ++i) {
+          transcript += e.results[i][0].transcript;
+        }
         if (transcript) {
-          this.inputBox.value = (this.inputBox.value ? this.inputBox.value + ' ' : '') + transcript;
+          this.inputBox.value = transcript;
           this.adjustTextareaHeight();
           this.toggleSendButton();
-          showNotice(`Transcribed: "${transcript}"`);
         }
       };
 
