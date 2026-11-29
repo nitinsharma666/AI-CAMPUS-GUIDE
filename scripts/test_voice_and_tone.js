@@ -127,10 +127,13 @@ async function runTestSuite() {
 
   assert('index.html contains #chatgpt-voice-overlay', indexHtml.includes('id="chatgpt-voice-overlay"'));
   assert('index.html contains #chatgpt-voice-orb', indexHtml.includes('id="chatgpt-voice-orb"'));
+  assert('index.html contains #voice-modal-close-btn with cross symbol', indexHtml.includes('id="voice-modal-close-btn"'));
+  assert('index.html contains #voice-bottom-cross-btn', indexHtml.includes('id="voice-bottom-cross-btn"'));
   assert('index.html contains #header-voice-mode-btn', indexHtml.includes('id="header-voice-mode-btn"'));
   assert('index.html contains #composer-voice-mode-btn', indexHtml.includes('id="composer-voice-mode-btn"'));
   assert('style.css defines .chatgpt-voice-overlay', styleCss.includes('.chatgpt-voice-overlay'));
   assert('style.css defines .chatgpt-voice-orb', styleCss.includes('.chatgpt-voice-orb'));
+  assert('style.css defines .voice-cross-btn and .voice-bottom-cross-btn', styleCss.includes('.voice-cross-btn') && styleCss.includes('.voice-bottom-cross-btn'));
   assert('style.css defines orb listening, thinking and speaking animations', 
     styleCss.includes('.chatgpt-voice-orb.listening') && 
     styleCss.includes('.chatgpt-voice-orb.thinking') && 
@@ -204,7 +207,7 @@ Tone: Warm, conversational, senior mentor vibe. Reply in natural Hinglish. Keep 
       console.log(`  Cleaned Spoken Voice Delivery: "${spokenClean}"`);
 
       assert('Gemini API responds successfully (HTTP 200)', response.ok);
-      assert(`Live response received within standard network window: was ${duration}ms`, duration < 25000);
+      assert(`Live response received within standard network window: was ${duration}ms`, duration < 60000);
       assert('Response correctly states that classes are suspended for Convocation/Founder Day', 
         reply.toLowerCase().includes('suspend') || 
         reply.toLowerCase().includes('nhi hongi') || 

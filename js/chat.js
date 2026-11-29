@@ -77,32 +77,24 @@ class ChatEngine {
     this.chipRemoveBtn = document.getElementById('chip-remove-btn');
     this.micBtn = document.getElementById('mic-input-btn');
     
-    // ChatGPT Voice Mode elements
+    // Minimalist ChatGPT Voice Mode elements
     this.headerVoiceBtn = document.getElementById('header-voice-mode-btn');
     this.composerVoiceBtn = document.getElementById('composer-voice-mode-btn');
     this.voiceOverlay = document.getElementById('chatgpt-voice-overlay');
     this.voiceCloseBtn = document.getElementById('voice-modal-close-btn');
+    this.voiceBottomCrossBtn = document.getElementById('voice-bottom-cross-btn');
     this.voiceOrb = document.getElementById('chatgpt-voice-orb');
-    this.voiceOrbStage = document.querySelector('.voice-orb-stage');
-    this.voiceStatusPill = document.getElementById('voice-status-pill');
-    this.voiceStatusLabel = document.getElementById('voice-status-label');
-    this.voiceStatusIcon = document.getElementById('voice-status-icon');
-    this.voiceUserTranscript = document.getElementById('voice-user-transcript');
-    this.voiceUserText = document.getElementById('voice-user-transcript-text');
-    this.voiceAiTranscript = document.getElementById('voice-ai-transcript');
-    this.voiceAiText = document.getElementById('voice-ai-transcript-text');
-    this.voiceMuteBtn = document.getElementById('voice-mute-btn');
-    this.voiceMuteLabel = document.getElementById('voice-mute-label');
-    this.voiceMainBtn = document.getElementById('voice-main-action-btn');
-    this.voiceHangupBtn = document.getElementById('voice-hangup-btn');
-    this.voiceStudentTag = document.getElementById('voice-student-tag');
+    this.voiceMinimalStage = document.querySelector('.voice-minimal-stage');
+    this.voiceSubtitleText = document.getElementById('voice-subtitle-text');
     this.settingTtsToggle = document.getElementById('setting-tts-toggle');
     this.settingVoiceLoopToggle = document.getElementById('setting-voice-loop-toggle');
 
-    // Voice Engine State
+    // Voice Engine State (Single Persistent Session, Zero Looping Prompts)
     this.isVoiceModeActive = false;
-    this.isVoiceMuted = false;
     this.isAiSpeaking = false;
+    this.isProcessingVoiceTurn = false;
+    this.micPermissionBlocked = false;
+    this.micStream = null;
     this.voiceState = 'IDLE'; // 'IDLE', 'LISTENING', 'THINKING', 'SPEAKING'
     this.autoTtsEnabled = false;
     this.voiceLoopEnabled = true;
@@ -397,7 +389,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       });
     }
 
-    // ChatGPT Voice Mode Triggers
+    // ChatGPT Minimalist Voice Mode Triggers
     if (this.headerVoiceBtn) {
       this.headerVoiceBtn.addEventListener('click', () => {
         this.openVoiceMode();
@@ -409,30 +401,20 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       });
     }
 
-    // Voice Overlay Controls
+    // Voice Overlay Cross (✕) Close Buttons
     if (this.voiceCloseBtn) {
       this.voiceCloseBtn.addEventListener('click', () => {
         this.closeVoiceMode();
       });
     }
-    if (this.voiceHangupBtn) {
-      this.voiceHangupBtn.addEventListener('click', () => {
+    if (this.voiceBottomCrossBtn) {
+      this.voiceBottomCrossBtn.addEventListener('click', () => {
         this.closeVoiceMode();
-      });
-    }
-    if (this.voiceMuteBtn) {
-      this.voiceMuteBtn.addEventListener('click', () => {
-        this.toggleVoiceMute();
-      });
-    }
-    if (this.voiceMainBtn) {
-      this.voiceMainBtn.addEventListener('click', () => {
-        this.handleVoiceMainBtnClick();
       });
     }
     if (this.voiceOrb) {
       this.voiceOrb.addEventListener('click', () => {
-        this.handleVoiceMainBtnClick();
+        this.handleVoiceOrbClick();
       });
     }
 
@@ -2223,13 +2205,15 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
   }
 
   // =========================================================================
-  // CHATGPT-STYLE INTERACTIVE VOICE MODE ENGINE
+  // CHATGPT-STYLE MINIMALIST VOICE MODE ENGINE
+  // (Center 3D Circle + Dark Blur Screen + Single Cross End Button + Zero Mic Loop)
   // =========================================================================
 
   openVoiceMode() {
     this.isVoiceModeActive = true;
-    this.isVoiceMuted = false;
     this.isAiSpeaking = false;
+    this.isProcessingVoiceTurn = false;
+    this.micPermissionBlocked = false;
 
     if (this.voiceOverlay) {
       this.voiceOverlay.style.display = 'flex';
@@ -2238,22 +2222,9 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
 
     const p = this.getStudentProfile();
     const studentName = p.name || 'Rohan';
-    const studentSec = p.section || 'Section C';
 
-    if (this.voiceStudentTag) {
-      this.voiceStudentTag.textContent = `🎓 ${studentName} (${studentSec})`;
-    }
-
-    if (this.voiceAiText) {
-      this.voiceAiText.textContent = `Hey ${studentName}! Mai sun raha hu, batao aaj kis lecture, timetable ya campus activity ke baare me baat karni hai?`;
-    }
-
-    if (this.voiceUserTranscript) {
-      this.voiceUserTranscript.style.display = 'none';
-    }
-
-    if (this.voiceMuteLabel) {
-      this.voiceMuteLabel.textContent = 'Mute';
+    if (this.voiceSubtitleText) {
+      this.voiceSubtitleText.textContent = `Hey ${studentName}! Listening to you...`;
     }
 
     if (window.soundEngine && window.soundEngine.playEnterSound) {
@@ -2261,16 +2232,48 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     }
 
     this.setOrbState('LISTENING');
-    this.startSpeechRecognitionLoop();
+
+    // Pre-request getUserMedia once to keep audio permission alive
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ audio: true })
+        .then(stream => {
+          this.micStream = stream;
+          this.startSpeechRecognitionLoop();
+        })
+        .catch(err => {
+          console.warn('Microphone permission check notice:', err);
+          if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+            this.micPermissionBlocked = true;
+            if (this.voiceSubtitleText) {
+              this.voiceSubtitleText.textContent = 'Mic permission blocked. Click Allow in browser address bar.';
+            }
+          } else {
+            this.startSpeechRecognitionLoop();
+          }
+        });
+    } else {
+      this.startSpeechRecognitionLoop();
+    }
   }
 
   closeVoiceMode() {
     this.isVoiceModeActive = false;
+    this.isAiSpeaking = false;
+    this.isProcessingVoiceTurn = false;
+
     this.stopSpeechRecognition();
+
     if (window.speechSynthesis) {
       window.speechSynthesis.cancel();
     }
-    this.isAiSpeaking = false;
+
+    if (this.micStream) {
+      try {
+        this.micStream.getTracks().forEach(track => track.stop());
+      } catch (e) {}
+      this.micStream = null;
+    }
+
     if (this.voiceOverlay) {
       this.voiceOverlay.style.display = 'none';
       document.body.style.overflow = '';
@@ -2278,121 +2281,86 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     this.setOrbState('IDLE');
   }
 
-  toggleVoiceMute() {
-    this.isVoiceMuted = !this.isVoiceMuted;
-    if (this.isVoiceMuted) {
-      this.stopSpeechRecognition();
-      if (window.speechSynthesis) {
-        window.speechSynthesis.cancel();
-      }
-      this.isAiSpeaking = false;
-      this.setOrbState('MUTED');
-      if (this.voiceMuteLabel) this.voiceMuteLabel.textContent = 'Unmute';
-      if (this.voiceMuteBtn) {
-        const onIcon = this.voiceMuteBtn.querySelector('.mic-on-icon');
-        const offIcon = this.voiceMuteBtn.querySelector('.mic-off-icon');
-        if (onIcon) onIcon.style.display = 'none';
-        if (offIcon) offIcon.style.display = 'block';
-      }
-    } else {
-      if (this.voiceMuteLabel) this.voiceMuteLabel.textContent = 'Mute';
-      if (this.voiceMuteBtn) {
-        const onIcon = this.voiceMuteBtn.querySelector('.mic-on-icon');
-        const offIcon = this.voiceMuteBtn.querySelector('.mic-off-icon');
-        if (onIcon) onIcon.style.display = 'block';
-        if (offIcon) offIcon.style.display = 'none';
-      }
-      this.setOrbState('LISTENING');
-      this.startSpeechRecognitionLoop();
-    }
-  }
-
-  handleVoiceMainBtnClick() {
+  handleVoiceOrbClick() {
     if (!this.isVoiceModeActive) {
       this.openVoiceMode();
       return;
     }
     if (this.isAiSpeaking) {
-      // Tap to interrupt AI speaking
+      // Tap circle to interrupt AI speaking immediately
       this.interruptSpeech();
-    } else if (this.voiceState === 'LISTENING') {
-      // Force end of user turn if they spoke something
-      if (this.lastVoiceInputTranscript && this.lastVoiceInputTranscript.trim().length > 0) {
-        this.stopSpeechRecognition();
-        this.handleVoiceTurnSubmission(this.lastVoiceInputTranscript);
-      }
-    } else {
-      this.setOrbState('LISTENING');
-      this.startSpeechRecognitionLoop();
+    } else if (this.lastVoiceInputTranscript && this.lastVoiceInputTranscript.trim().length > 0) {
+      // Force immediate submission
+      const toSend = this.lastVoiceInputTranscript;
+      this.lastVoiceInputTranscript = '';
+      this.handleVoiceTurnSubmission(toSend);
     }
   }
 
   setOrbState(state) {
     this.voiceState = state;
-    if (!this.voiceOrb || !this.voiceOrbStage) return;
+    if (!this.voiceOrb) return;
 
     this.voiceOrb.classList.remove('listening', 'thinking', 'speaking');
-    this.voiceOrbStage.classList.remove('listening', 'thinking', 'speaking');
+    const stage = document.querySelector('.voice-minimal-stage');
+    if (stage) stage.classList.remove('listening', 'thinking', 'speaking');
 
     if (state === 'LISTENING') {
       this.voiceOrb.classList.add('listening');
-      this.voiceOrbStage.classList.add('listening');
-      if (this.voiceStatusLabel) this.voiceStatusLabel.textContent = 'Listening to you...';
-      if (this.voiceStatusIcon) this.voiceStatusIcon.textContent = '🎙️';
-      if (this.voiceMainBtn) this.voiceMainBtn.classList.remove('active');
+      if (stage) stage.classList.add('listening');
+      if (this.voiceSubtitleText && !this.lastVoiceInputTranscript) {
+        this.voiceSubtitleText.textContent = 'Listening to you...';
+      }
     } else if (state === 'THINKING') {
       this.voiceOrb.classList.add('thinking');
-      this.voiceOrbStage.classList.add('thinking');
-      if (this.voiceStatusLabel) this.voiceStatusLabel.textContent = 'Thinking...';
-      if (this.voiceStatusIcon) this.voiceStatusIcon.textContent = '💭';
+      if (stage) stage.classList.add('thinking');
+      if (this.voiceSubtitleText) {
+        this.voiceSubtitleText.textContent = 'Thinking...';
+      }
     } else if (state === 'SPEAKING') {
       this.voiceOrb.classList.add('speaking');
-      this.voiceOrbStage.classList.add('speaking');
-      if (this.voiceStatusLabel) this.voiceStatusLabel.textContent = 'Campus Buddy Speaking...';
-      if (this.voiceStatusIcon) this.voiceStatusIcon.textContent = '🔊';
-      if (this.voiceMainBtn) this.voiceMainBtn.classList.add('active');
-    } else if (state === 'MUTED') {
-      if (this.voiceStatusLabel) this.voiceStatusLabel.textContent = 'Microphone Muted';
-      if (this.voiceStatusIcon) this.voiceStatusIcon.textContent = '🔇';
+      if (stage) stage.classList.add('speaking');
     } else {
-      if (this.voiceStatusLabel) this.voiceStatusLabel.textContent = 'Tap orb to talk';
-      if (this.voiceStatusIcon) this.voiceStatusIcon.textContent = '✨';
+      if (this.voiceSubtitleText) {
+        this.voiceSubtitleText.textContent = 'Tap circle or speak';
+      }
     }
   }
 
   startSpeechRecognitionLoop() {
     if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
-      if (this.voiceStatusLabel) {
-        this.voiceStatusLabel.textContent = 'Voice dictation not supported in browser. Use Chrome/Edge.';
+      if (this.voiceSubtitleText) {
+        this.voiceSubtitleText.textContent = 'Speech recognition not supported in browser. Use Chrome or Edge.';
       }
       return;
     }
 
-    if (this.isVoiceMuted || this.isAiSpeaking) return;
+    if (this.micPermissionBlocked || this.voiceRecognition) return;
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     try {
-      this.stopSpeechRecognition();
-
       const rec = new SpeechRecognition();
+      // Keep session continuously running so browser NEVER prompts again!
       rec.continuous = true;
       rec.interimResults = true;
-      // 'hi-IN' understands Hindi, Hinglish and Indian English accents seamlessly
-      rec.lang = 'hi-IN';
+      rec.lang = 'hi-IN'; // Multilingual Hindi / Hinglish / Indian English
 
       this.lastVoiceInputTranscript = '';
 
       rec.onstart = () => {
-        if (!this.isAiSpeaking && !this.isVoiceMuted) {
+        if (!this.isAiSpeaking) {
           this.setOrbState('LISTENING');
         }
       };
 
       rec.onresult = (e) => {
+        // If AI is speaking and user starts talking, interrupt AI immediately
         if (this.isAiSpeaking) {
-          // Automatic voice interruption like ChatGPT!
           this.interruptSpeech();
         }
+
+        // Ignore input if processing a submitted turn
+        if (this.isProcessingVoiceTurn) return;
 
         let interim = '';
         let final = '';
@@ -2408,35 +2376,46 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         const combined = (final || interim || '').trim();
         if (combined) {
           this.lastVoiceInputTranscript = combined;
-          if (this.voiceUserTranscript) this.voiceUserTranscript.style.display = 'block';
-          if (this.voiceUserText) this.voiceUserText.textContent = `"${combined}"`;
+          if (this.voiceSubtitleText) {
+            this.voiceSubtitleText.textContent = `"${combined}"`;
+          }
 
           // Clear existing silence timer
           if (this.voiceSilenceTimer) clearTimeout(this.voiceSilenceTimer);
 
-          // Auto-submit after 1.3s of silence
+          // Auto-submit after 1.4s of silence WITHOUT killing the recognition session!
           this.voiceSilenceTimer = setTimeout(() => {
-            if (this.lastVoiceInputTranscript && !this.isAiSpeaking && this.isVoiceModeActive) {
-              rec.stop();
+            if (this.lastVoiceInputTranscript && !this.isAiSpeaking && this.isVoiceModeActive && !this.isProcessingVoiceTurn) {
               const toSend = this.lastVoiceInputTranscript;
               this.lastVoiceInputTranscript = '';
               this.handleVoiceTurnSubmission(toSend);
             }
-          }, 1300);
+          }, 1400);
         }
       };
 
       rec.onerror = (e) => {
-        if (e.error !== 'no-speech' && e.error !== 'aborted') {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          this.micPermissionBlocked = true;
+          if (this.voiceSubtitleText) {
+            this.voiceSubtitleText.textContent = 'Microphone permission blocked. Please allow in browser address bar.';
+          }
+        } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
           console.warn('SpeechRecognition notice:', e.error);
         }
       };
 
       rec.onend = () => {
-        if (this.isVoiceModeActive && !this.isVoiceMuted && !this.isAiSpeaking && this.voiceState === 'LISTENING') {
-          try {
-            rec.start();
-          } catch (reErr) {}
+        // NEVER recursively spam restart on error or if stopped
+        if (this.isVoiceModeActive && !this.micPermissionBlocked) {
+          this.voiceRecognition = null;
+          setTimeout(() => {
+            if (this.isVoiceModeActive && !this.micPermissionBlocked && !this.voiceRecognition) {
+              this.startSpeechRecognitionLoop();
+            }
+          }, 1000);
+        } else {
+          this.voiceRecognition = null;
         }
       };
 
@@ -2466,8 +2445,8 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     }
     this.isAiSpeaking = false;
     this.speechUtterance = null;
+    this.isProcessingVoiceTurn = false;
     this.setOrbState('LISTENING');
-    this.startSpeechRecognitionLoop();
   }
 
   async handleVoiceTurnSubmission(spokenText) {
@@ -2477,7 +2456,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       return;
     }
 
-    this.stopSpeechRecognition();
+    this.isProcessingVoiceTurn = true;
     this.setOrbState('THINKING');
 
     // Place message in main chat stream for full history preservation
@@ -2489,21 +2468,25 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       const cleanReply = (response || '').trim();
 
       if (this.isVoiceModeActive) {
-        if (this.voiceAiText) {
-          this.voiceAiText.textContent = cleanReply;
+        if (this.voiceSubtitleText) {
+          this.voiceSubtitleText.textContent = cleanReply;
         }
 
         // Read out loud with SpeechSynthesis
         this.speakAiResponse(cleanReply, () => {
           // When speaking completes:
-          if (this.isVoiceModeActive && this.voiceLoopEnabled && !this.isVoiceMuted) {
-            // Natural conversational breath pause (500ms), then start listening again
+          if (this.isVoiceModeActive) {
+            // Natural conversational breath pause (400ms), then resume listening
             setTimeout(() => {
-              if (this.isVoiceModeActive && !this.isAiSpeaking && !this.isVoiceMuted) {
+              if (this.isVoiceModeActive) {
+                this.isProcessingVoiceTurn = false;
+                this.lastVoiceInputTranscript = '';
                 this.setOrbState('LISTENING');
-                this.startSpeechRecognitionLoop();
+                if (this.voiceSubtitleText) {
+                  this.voiceSubtitleText.textContent = 'Listening to you...';
+                }
               }
-            }, 500);
+            }, 400);
           } else {
             this.setOrbState('IDLE');
           }
@@ -2511,12 +2494,12 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       }
     } catch (err) {
       console.error('Error in voice turn submission:', err);
+      this.isProcessingVoiceTurn = false;
       if (this.isVoiceModeActive) {
-        if (this.voiceAiText) {
-          this.voiceAiText.textContent = "Ek baar phir se bol sakte ho? Mujhe network issue aa gaya.";
+        if (this.voiceSubtitleText) {
+          this.voiceSubtitleText.textContent = "Ek baar phir se bol sakte ho?";
         }
         this.setOrbState('LISTENING');
-        this.startSpeechRecognitionLoop();
       }
     }
   }

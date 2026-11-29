@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   
-  <link rel="stylesheet" href="css/style.css?v=20261130_chatgpt_voice_v8">
+  <link rel="stylesheet" href="css/style.css?v=20261130_minimal_voice_orb_v9">
 </head>
 <body class="intro-active">
   
@@ -561,117 +561,53 @@
   </div>
 
   <!-- =========================================================================
-       CHATGPT-STYLE INTERACTIVE VOICE MODE OVERLAY
+       CHATGPT MINIMALIST VOICE MODE (CENTER CIRCLE + DARK BLUR + CROSS END BUTTON)
        ========================================================================= -->
-  <div class="chatgpt-voice-overlay" id="chatgpt-voice-overlay" style="display: none;" role="dialog" aria-modal="true" aria-label="Interactive Voice Mode">
-    <!-- Atmospheric Ambient Glows -->
-    <div class="voice-backdrop-glow"></div>
-    <div class="voice-backdrop-blur"></div>
+  <div class="chatgpt-voice-overlay minimalist-voice-mode" id="chatgpt-voice-overlay" style="display: none;" role="dialog" aria-modal="true" aria-label="Interactive Voice Mode">
     
-    <div class="voice-modal-container">
-      <!-- Top Voice Header -->
-      <div class="voice-modal-header">
-        <div class="voice-header-badge">
-          <span class="voice-badge-pulsing-dot"></span>
-          <span class="voice-badge-text">VOICE CONVERSATION</span>
-        </div>
-        <div class="voice-header-student-tag" id="voice-student-tag">
-          🎓 Rohan (Section C)
-        </div>
-        <button class="voice-close-btn" id="voice-modal-close-btn" title="Exit Voice Mode (Esc)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
+    <!-- Atmospheric Deep Dark Backdrop Blur -->
+    <div class="voice-backdrop-blur"></div>
+    <div class="voice-backdrop-glow"></div>
+
+    <!-- Top Right Cross (✕) Close Button -->
+    <button class="voice-cross-btn" id="voice-modal-close-btn" title="End Voice Conversation (Esc)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+
+    <!-- Pure Center Stage: Glowing 3D Circle (The Orb) -->
+    <div class="voice-minimal-stage">
+      <!-- Concentric Aura Wave Rings -->
+      <div class="voice-wave-ring ring-1"></div>
+      <div class="voice-wave-ring ring-2"></div>
+      <div class="voice-wave-ring ring-3"></div>
+
+      <!-- Center Glowing 3D Circle Orb -->
+      <div class="chatgpt-voice-orb" id="chatgpt-voice-orb" title="Tap Circle to Interrupt / Talk">
+        <div class="orb-aurora-glow"></div>
+        <div class="orb-inner-core"></div>
+        <div class="orb-plasma-mesh"></div>
+        <div class="orb-sparkle-center">✦</div>
       </div>
 
-      <!-- Center Orb Stage -->
-      <div class="voice-orb-stage">
-        <!-- Pulsating Wave Rings -->
-        <div class="voice-wave-ring ring-1"></div>
-        <div class="voice-wave-ring ring-2"></div>
-        <div class="voice-wave-ring ring-3"></div>
-
-        <!-- 3D Glowing Audio Orb (Animated Pulsating Gradient Sphere) -->
-        <div class="chatgpt-voice-orb" id="chatgpt-voice-orb" title="Tap to Interrupt / Talk">
-          <div class="orb-aurora-glow"></div>
-          <div class="orb-inner-core"></div>
-          <div class="orb-plasma-mesh"></div>
-          <div class="orb-sparkle-center">✦</div>
-        </div>
-
-        <!-- Live Audio Waveform Bars (Active when listening/speaking) -->
-        <div class="voice-audio-bars" id="voice-audio-bars">
-          <span class="vbar"></span>
-          <span class="vbar"></span>
-          <span class="vbar"></span>
-          <span class="vbar"></span>
-          <span class="vbar"></span>
-        </div>
+      <!-- Subtle Live Subtitle Line Under Circle -->
+      <div class="voice-minimal-subtitle" id="voice-minimal-subtitle">
+        <span id="voice-subtitle-text">Listening to you...</span>
       </div>
-
-      <!-- Status & Live Subtitle Transcripts -->
-      <div class="voice-transcript-stage">
-        <div class="voice-status-pill" id="voice-status-pill">
-          <span class="voice-status-icon" id="voice-status-icon">🎙️</span>
-          <span class="voice-status-label" id="voice-status-label">Listening...</span>
-        </div>
-        
-        <!-- User Transcription Subtitle -->
-        <div class="voice-user-transcript" id="voice-user-transcript" style="display: none;">
-          <span class="transcript-prefix">You:</span>
-          <span class="transcript-content" id="voice-user-transcript-text"></span>
-        </div>
-
-        <!-- AI Response Subtitle -->
-        <div class="voice-ai-transcript" id="voice-ai-transcript">
-          <span class="transcript-prefix">Campus Buddy:</span>
-          <span class="transcript-content" id="voice-ai-transcript-text">"Hey Rohan! Kaise ho? Mai sun raha hu, batao aaj kis lecture ya campus activity ke baare me baat karni hai?"</span>
-        </div>
-      </div>
-
-      <!-- Bottom Interactive Voice Controls -->
-      <div class="voice-modal-controls">
-        <!-- Mic Mute / Unmute -->
-        <button class="voice-ctrl-btn voice-mute-btn" id="voice-mute-btn" title="Mute / Unmute Microphone">
-          <svg class="mic-on-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-            <line x1="12" y1="19" x2="12" y2="23"/>
-            <line x1="8" y1="23" x2="16" y2="23"/>
-          </svg>
-          <svg class="mic-off-icon" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="1" y1="1" x2="23" y2="23"/>
-            <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/>
-            <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/>
-            <line x1="12" y1="19" x2="12" y2="23"/>
-            <line x1="8" y1="23" x2="16" y2="23"/>
-          </svg>
-          <span class="voice-ctrl-label" id="voice-mute-label">Mute</span>
-        </button>
-
-        <!-- Main Action: Interrupt / Talk Now -->
-        <button class="voice-main-action-btn" id="voice-main-action-btn" title="Tap to Talk / Interrupt">
-          <div class="voice-action-ring"></div>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-            <line x1="12" y1="19" x2="12" y2="23"/>
-            <line x1="8" y1="23" x2="16" y2="23"/>
-          </svg>
-        </button>
-
-        <!-- End Voice Session -->
-        <button class="voice-ctrl-btn voice-hangup-btn" id="voice-hangup-btn" title="End Voice Call">
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.996.996 0 0 1 0-1.41C2.33 9.69 6.89 8 12 8s9.67 1.69 11.71 3.67c.39.39.39 1.02 0 1.41l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/>
-          </svg>
-          <span class="voice-ctrl-label">End</span>
-        </button>
-      </div>
-
     </div>
+
+    <!-- Bottom End Action Button with Cross (✕) Symbol -->
+    <div class="voice-bottom-end-wrap">
+      <button class="voice-bottom-cross-btn" id="voice-bottom-cross-btn" title="End Voice Conversation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
   </div>
 
   <!-- Image Lightbox Modal for Full View & Verified Source Details -->
@@ -756,10 +692,10 @@
   </div>
 
   <!-- Scripts -->
-  <script src="js/timetable_data.js?v=20261130_chatgpt_voice_v8"></script>
-  <script src="js/audio.js?v=20261130_chatgpt_voice_v8"></script>
-  <script src="js/welcome.js?v=20261130_chatgpt_voice_v8"></script>
-  <script src="js/chat.js?v=20261130_chatgpt_voice_v8"></script>
-  <script src="js/app.js?v=20261130_chatgpt_voice_v8"></script>
+  <script src="js/timetable_data.js?v=20261130_minimal_voice_orb_v9"></script>
+  <script src="js/audio.js?v=20261130_minimal_voice_orb_v9"></script>
+  <script src="js/welcome.js?v=20261130_minimal_voice_orb_v9"></script>
+  <script src="js/chat.js?v=20261130_minimal_voice_orb_v9"></script>
+  <script src="js/app.js?v=20261130_minimal_voice_orb_v9"></script>
 </body>
 </html>
