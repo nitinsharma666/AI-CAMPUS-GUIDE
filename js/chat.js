@@ -2224,7 +2224,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     const studentName = p.name || 'Rohan';
 
     if (this.voiceSubtitleText) {
-      this.voiceSubtitleText.textContent = `Hey ${studentName}! Listening to you...`;
+      this.voiceSubtitleText.textContent = `Hey ${studentName}! Listening to you... (Speak or tap circle)`;
     }
 
     if (window.soundEngine && window.soundEngine.playEnterSound) {
@@ -2233,27 +2233,8 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
 
     this.setOrbState('LISTENING');
 
-    // Pre-request getUserMedia once to keep audio permission alive
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      navigator.mediaDevices.getUserMedia({ audio: true })
-        .then(stream => {
-          this.micStream = stream;
-          this.startSpeechRecognitionLoop();
-        })
-        .catch(err => {
-          console.warn('Microphone permission check notice:', err);
-          if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-            this.micPermissionBlocked = true;
-            if (this.voiceSubtitleText) {
-              this.voiceSubtitleText.textContent = 'Mic permission blocked. Click Allow in browser address bar.';
-            }
-          } else {
-            this.startSpeechRecognitionLoop();
-          }
-        });
-    } else {
-      this.startSpeechRecognitionLoop();
-    }
+    // Directly start speech recognition without redundant getUserMedia locks
+    this.startSpeechRecognitionLoop();
   }
 
   closeVoiceMode() {
@@ -2264,14 +2245,9 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     this.stopSpeechRecognition();
 
     if (window.speechSynthesis) {
-      window.speechSynthesis.cancel();
-    }
-
-    if (this.micStream) {
       try {
-        this.micStream.getTracks().forEach(track => track.stop());
+        window.speechSynthesis.cancel();
       } catch (e) {}
-      this.micStream = null;
     }
 
     if (this.voiceOverlay) {
@@ -2289,12 +2265,21 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     if (this.isAiSpeaking) {
       // Tap circle to interrupt AI speaking immediately
       this.interruptSpeech();
-    } else if (this.lastVoiceInputTranscript && this.lastVoiceInputTranscript.trim().length > 0) {
+      return;
+    }
+    if (this.lastVoiceInputTranscript && this.lastVoiceInputTranscript.trim().length > 0) {
       // Force immediate submission
+      if (this.voiceSilenceTimer) clearTimeout(this.voiceSilenceTimer);
       const toSend = this.lastVoiceInputTranscript;
       this.lastVoiceInputTranscript = '';
       this.handleVoiceTurnSubmission(toSend);
+      return;
     }
+    // If idle, manually kickstart or re-warm recognition
+    if (this.voiceSubtitleText) {
+      this.voiceSubtitleText.textContent = 'Listening to you...';
+    }
+    this.startSpeechRecognitionLoop();
   }
 
   setOrbState(state) {
@@ -2309,7 +2294,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       this.voiceOrb.classList.add('listening');
       if (stage) stage.classList.add('listening');
       if (this.voiceSubtitleText && !this.lastVoiceInputTranscript) {
-        this.voiceSubtitleText.textContent = 'Listening to you...';
+        this.voiceSubtitleText.textContent = 'Listening to you... (Speak or tap circle)';
       }
     } else if (state === 'THINKING') {
       this.voiceOrb.classList.add('thinking');
@@ -2335,12 +2320,19 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       return;
     }
 
-    if (this.micPermissionBlocked || this.voiceRecognition) return;
+    if (this.micPermissionBlocked) return;
+
+    // Clear existing recognition instance cleanly
+    if (this.voiceRecognition) {
+      try {
+        this.voiceRecognition.abort();
+      } catch (e) {}
+      this.voiceRecognition = null;
+    }
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     try {
       const rec = new SpeechRecognition();
-      // Keep session continuously running so browser NEVER prompts again!
       rec.continuous = true;
       rec.interimResults = true;
       rec.lang = 'hi-IN'; // Multilingual Hindi / Hinglish / Indian English
@@ -2348,7 +2340,8 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       this.lastVoiceInputTranscript = '';
 
       rec.onstart = () => {
-        if (!this.isAiSpeaking) {
+        this.micPermissionBlocked = false;
+        if (!this.isAiSpeaking && !this.isProcessingVoiceTurn) {
           this.setOrbState('LISTENING');
         }
       };
@@ -2383,39 +2376,54 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
           // Clear existing silence timer
           if (this.voiceSilenceTimer) clearTimeout(this.voiceSilenceTimer);
 
-          // Auto-submit after 1.4s of silence WITHOUT killing the recognition session!
+          // Auto-submit after 1.2s of silence
           this.voiceSilenceTimer = setTimeout(() => {
             if (this.lastVoiceInputTranscript && !this.isAiSpeaking && this.isVoiceModeActive && !this.isProcessingVoiceTurn) {
               const toSend = this.lastVoiceInputTranscript;
               this.lastVoiceInputTranscript = '';
               this.handleVoiceTurnSubmission(toSend);
             }
-          }, 1400);
+          }, 1200);
         }
       };
 
       rec.onerror = (e) => {
+        console.warn('SpeechRecognition notice:', e.error);
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
           this.micPermissionBlocked = true;
           if (this.voiceSubtitleText) {
             this.voiceSubtitleText.textContent = 'Microphone permission blocked. Please allow in browser address bar.';
           }
-        } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
-          console.warn('SpeechRecognition notice:', e.error);
+        } else if (e.error === 'no-speech') {
+          if (this.voiceSubtitleText && !this.lastVoiceInputTranscript && !this.isAiSpeaking && !this.isProcessingVoiceTurn) {
+            this.voiceSubtitleText.textContent = 'Listening to you... (Speak or tap circle)';
+          }
+        } else if (e.error === 'network') {
+          if (this.voiceSubtitleText && !this.lastVoiceInputTranscript) {
+            this.voiceSubtitleText.textContent = 'Tap circle to speak';
+          }
         }
       };
 
       rec.onend = () => {
-        // NEVER recursively spam restart on error or if stopped
-        if (this.isVoiceModeActive && !this.micPermissionBlocked) {
-          this.voiceRecognition = null;
+        this.voiceRecognition = null;
+
+        // If user spoke something right before onend, submit it!
+        if (this.lastVoiceInputTranscript && this.lastVoiceInputTranscript.trim().length > 0 && !this.isProcessingVoiceTurn && !this.isAiSpeaking) {
+          if (this.voiceSilenceTimer) clearTimeout(this.voiceSilenceTimer);
+          const toSend = this.lastVoiceInputTranscript;
+          this.lastVoiceInputTranscript = '';
+          this.handleVoiceTurnSubmission(toSend);
+          return;
+        }
+
+        // Gentle restart only if voice mode is still open, not blocked, not speaking, not thinking
+        if (this.isVoiceModeActive && !this.micPermissionBlocked && !this.isProcessingVoiceTurn && !this.isAiSpeaking) {
           setTimeout(() => {
-            if (this.isVoiceModeActive && !this.micPermissionBlocked && !this.voiceRecognition) {
+            if (this.isVoiceModeActive && !this.micPermissionBlocked && !this.isProcessingVoiceTurn && !this.isAiSpeaking && !this.voiceRecognition) {
               this.startSpeechRecognitionLoop();
             }
-          }, 1000);
-        } else {
-          this.voiceRecognition = null;
+          }, 600);
         }
       };
 
@@ -2441,7 +2449,9 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
 
   interruptSpeech() {
     if (window.speechSynthesis) {
-      window.speechSynthesis.cancel();
+      try {
+        window.speechSynthesis.cancel();
+      } catch (e) {}
     }
     this.isAiSpeaking = false;
     this.speechUtterance = null;
@@ -2458,6 +2468,13 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
 
     this.isProcessingVoiceTurn = true;
     this.setOrbState('THINKING');
+
+    // Cleanly stop recognition while AI is thinking and speaking
+    this.stopSpeechRecognition();
+
+    if (this.voiceSubtitleText) {
+      this.voiceSubtitleText.textContent = `"${text}"`;
+    }
 
     // Place message in main chat stream for full history preservation
     this.appendMessage('user', text);
@@ -2483,8 +2500,9 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
                 this.lastVoiceInputTranscript = '';
                 this.setOrbState('LISTENING');
                 if (this.voiceSubtitleText) {
-                  this.voiceSubtitleText.textContent = 'Listening to you...';
+                  this.voiceSubtitleText.textContent = 'Listening to you... (Speak or tap circle)';
                 }
+                this.startSpeechRecognitionLoop();
               }
             }, 400);
           } else {
@@ -2500,6 +2518,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
           this.voiceSubtitleText.textContent = "Ek baar phir se bol sakte ho?";
         }
         this.setOrbState('LISTENING');
+        this.startSpeechRecognitionLoop();
       }
     }
   }
@@ -2590,7 +2609,11 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       return;
     }
 
-    window.speechSynthesis.cancel();
+    try {
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.resume();
+    } catch (e) {}
+
     this.isAiSpeaking = true;
     if (this.isVoiceModeActive) {
       this.setOrbState('SPEAKING');
@@ -2604,6 +2627,15 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     utter.rate = 1.02;
     utter.pitch = 1.0;
 
+    let finished = false;
+    const finishHandler = () => {
+      if (finished) return;
+      finished = true;
+      this.isAiSpeaking = false;
+      this.speechUtterance = null;
+      if (onComplete) onComplete();
+    };
+
     utter.onstart = () => {
       this.isAiSpeaking = true;
       if (this.isVoiceModeActive) {
@@ -2611,17 +2643,17 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       }
     };
 
-    utter.onend = () => {
-      this.isAiSpeaking = false;
-      this.speechUtterance = null;
-      if (onComplete) onComplete();
-    };
+    utter.onend = finishHandler;
+    utter.onerror = finishHandler;
 
-    utter.onerror = (err) => {
-      this.isAiSpeaking = false;
-      this.speechUtterance = null;
-      if (onComplete) onComplete();
-    };
+    // Chromium safety watchdog: resume if paused in background
+    const watchdog = setInterval(() => {
+      if (!this.isAiSpeaking || finished) {
+        clearInterval(watchdog);
+      } else if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+    }, 300);
 
     this.speechUtterance = utter;
     window.speechSynthesis.speak(utter);
