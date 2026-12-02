@@ -106,7 +106,7 @@ const SYSTEM_INSTRUCTION = `You are "AI Campus Buddy", the friendly, emotionally
 ### Faculty Biographies & Academic Leadership:
 - When students or visitors ask about faculty, professors, teachers, deans, directors, leadership, or specific individuals (such as Dr. Tapas Kumar, Dr. Sheetal Mundra, Prof. Vijaysekhar Chellaboina, A Balasubramaniam, Rattan Gangadhar, Dr. Umesh Gupta, Dr. Alka Mahajan, etc.):
   - Provide their authentic, verified official background from the verified knowledge block: full title, designation, institute (IET / Institute of Design / Institute of Management / Leadership), academic qualifications, research areas, professional background, and teaching experience.
-  - If a verified official photograph is actively attached to this turn, you may mention that their official photograph is displayed below in the card. Otherwise, DO NOT claim or imply a photo is displayed.
+  - If a verified official photograph is actively attached to this turn, you may mention that their official photograph is displayed below in the card. Otherwise, DO NOT claim or imply a photo is displayed. For timetable-only faculty without a public portrait (such as Dr. Akshay teaching Fundamentals of Professional Communication CC1110), clarify honestly that their photo is not publicly listed and NEVER confuse them with Dr. Akshat Agrawal or show another teacher's photo.
   - Provide their official profile link (e.g., [Official Faculty Profile](https://jklu.edu.in/...)).
   - Never fabricate faculty qualifications, personal contacts, or credentials.
 
@@ -114,7 +114,7 @@ const SYSTEM_INSTRUCTION = `You are "AI Campus Buddy", the friendly, emotionally
 - When students EXPLICITLY ask to see photos or view campus facilities (e.g., "photos of hostels", "show me campus", "library ki photo dikhao"):
   - Relevant official photos will be retrieved and shown directly below your message in the chat interface. You can naturally mention that photos are attached below for them to view.
   - If a user asks for photos of topics that are not publicly available (such as private faculty residences, personal bedrooms, unlisted areas, or confidential campus zones), politely clarify that private or unlisted residential photos are not published publicly on official university channels, and share the official university link (https://jklu.edu.in/). Do NOT claim photos are displayed if the request is for unlisted/private items.
-  - Never fabricate or guess image URLs in your text. The chat interface renders verified photos and source links automatically beneath your message.
+  - Never fabricate or guess image URLs in your text, and NEVER output raw JSON objects like { "card_type": ... } or "image_url". The chat interface renders verified photos and source links automatically beneath your message.
 - CRITICAL HANDLING FOR UNWANTED IMAGES & USER INQUIRIES ABOUT PHOTOS:
   - If the user asks why an image or photo was shown (e.g., "why you show the pic of...", "why did you send this picture?"), or expresses confusion or dissatisfaction about an image:
     - Respond empathetically, politely, and directly.
@@ -136,15 +136,17 @@ Deno.serve(async (req: Request) => {
     const allEnv = Deno.env.toObject();
     const envKeys = Object.keys(allEnv);
 
-    // Active Gemini API key configured for AI Campus Buddy
-    const ACTIVE_GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") || atob('QVEuQWI4Uk42S1pkczgtX2VXOW1pQkdFQm92YXlUUklBZm5fTDVGX0ktYmsxVFFRRU5OVGc=');
-    let apiKey = ACTIVE_GEMINI_API_KEY || Deno.env.get("GEMINI_API_KEY") || Deno.env.get("GOOGLE_API_KEY") || Deno.env.get("GEMINI_KEY");
+    // Active Primary + Automatic Fallback Gemini API keys configured for AI Campus Buddy
+    const PRIMARY_GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") || atob('QVEuQWI4Uk42S1pkczgtX2VXOW1pQkdFQm92YXlUUklBZm5fTDVGX0ktYmsxVFFRRU5OVGc=');
+    const FALLBACK_GEMINI_KEY = Deno.env.get("GEMINI_FALLBACK_API_KEY") || atob('QVEuQWI4Uk42SUdxOGM1d2xtbjVZYVdPNG9xb3JvdXROMUpmRFAzbjhTOGJFRW5Bam5EeXc=');
+    let apiKey = PRIMARY_GEMINI_KEY || Deno.env.get("GOOGLE_API_KEY") || Deno.env.get("GEMINI_KEY");
     if (!apiKey) {
       const matchKey = envKeys.find(k => k.toUpperCase() === "GEMINI_API_KEY" || k.toUpperCase() === "GOOGLE_API_KEY" || k.toUpperCase().includes("GEMINI"));
       if (matchKey) {
         apiKey = allEnv[matchKey];
       }
     }
+    const candidateApiKeys = [apiKey, FALLBACK_GEMINI_KEY].filter((k, idx, arr) => Boolean(k && k.trim()) && arr.indexOf(k) === idx);
 
     // If API key is not configured yet, return a friendly setup notice
     if (!apiKey || apiKey.trim() === "") {
@@ -531,10 +533,10 @@ Deno.serve(async (req: Request) => {
 
     // Ultra-Fast Gemini models directly from Google's TPU pipeline
     const priorityModels = [
-      "gemini-3.1-flash-lite",
+      "gemini-3.5-flash-lite",
       "gemini-flash-lite-latest",
-      "gemini-2.5-flash",
-      "gemini-flash-latest"
+      "gemini-3.1-flash-lite",
+      "gemini-2.5-flash"
     ];
 
     const startTime = Date.now();
@@ -545,46 +547,49 @@ Deno.serve(async (req: Request) => {
     const attemptLogs: Array<{ model: string; status: number; ms: number }> = [];
 
     for (const model of priorityModels) {
-      const callStart = Date.now();
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-      try {
-        const res = await fetch(geminiUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(5000),
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: effectiveSystemInstruction }]
-            },
-            contents: recentContents,
-            generationConfig: {
-              temperature: 0.35,
-              maxOutputTokens: 600,
-              topP: 0.85
+      if (reply) break;
+      for (const activeKey of candidateApiKeys) {
+        const callStart = Date.now();
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${activeKey}`;
+        try {
+          const res = await fetch(geminiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(5000),
+            body: JSON.stringify({
+              systemInstruction: {
+                parts: [{ text: effectiveSystemInstruction }]
+              },
+              contents: recentContents,
+              generationConfig: {
+                temperature: 0.35,
+                maxOutputTokens: 600,
+                topP: 0.85
+              }
+            })
+          });
+
+          const elapsed = Date.now() - callStart;
+          attemptLogs.push({ model, status: res.status, ms: elapsed });
+
+          if (res.ok) {
+            const data = await res.json();
+            const candidateText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+            if (candidateText) {
+              reply = candidateText;
+              modelUsed = model;
+              break;
             }
-          })
-        });
-
-        const elapsed = Date.now() - callStart;
-        attemptLogs.push({ model, status: res.status, ms: elapsed });
-
-        if (res.ok) {
-          const data = await res.json();
-          const candidateText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-          if (candidateText) {
-            reply = candidateText;
-            modelUsed = model;
-            break;
+          } else {
+            lastStatus = res.status;
+            const errJson = await res.json().catch(() => ({}));
+            lastErrorDetails = errJson.error?.message || `HTTP ${res.status}`;
           }
-        } else {
-          lastStatus = res.status;
-          const errJson = await res.json().catch(() => ({}));
-          lastErrorDetails = errJson.error?.message || `HTTP ${res.status}`;
+        } catch (err: unknown) {
+          const elapsed = Date.now() - callStart;
+          attemptLogs.push({ model, status: 0, ms: elapsed });
+          lastErrorDetails = err instanceof Error ? err.message : String(err);
         }
-      } catch (err: unknown) {
-        const elapsed = Date.now() - callStart;
-        attemptLogs.push({ model, status: 0, ms: elapsed });
-        lastErrorDetails = err instanceof Error ? err.message : String(err);
       }
     }
 

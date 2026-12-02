@@ -101,6 +101,7 @@ class ChatEngine {
     this.abortStreaming = false;
     this.currentAttachedFile = null;
     this.isVoiceRecording = false;
+    this.preferredGeminiKeyIndex = 0;
 
     this.init();
   }
@@ -931,8 +932,11 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         }
       }
 
-      // Active configured Gemini API key & Supabase Credentials
-      const activeGeminiApiKey = atob('QVEuQWI4Uk42S1pkczgtX2VXOW1pQkdFQm92YXlUUklBZm5fTDVGX0ktYmsxVFFRRU5OVGc=');
+      // Active Primary + Automatic Fallback Gemini API keys & Supabase Credentials
+      const geminiKeys = [
+        atob('QVEuQWI4Uk42S1pkczgtX2VXOW1pQkdFQm92YXlUUklBZm5fTDVGX0ktYmsxVFFRRU5OVGc='),
+        atob('QVEuQWI4Uk42SUdxOGM1d2xtbjVZYVdPNG9xb3JvdXROMUpmRFAzbjhTOGJFRW5Bam5EeXc=')
+      ];
       const supabaseUrl = 'https://mtwlyixmnaaeccifeiee.supabase.co';
       const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10d2x5aXhtbmFhZWNjaWZlaWVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0NTczMzAsImV4cCI6MjEwNzAzMzMzMH0.zBZgXO9mRafJjqzqN0N6b-zpCq4toSLXCaHnOfTR2yQ';
 
@@ -1231,7 +1235,19 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       // Determine whether this is an unlisted person visual query (e.g. "unknown teacher pic") when NOT matched to a verified faculty or topic
       const isUnlistedTeacherVisual = isExplicitVisualRequest && !activeFaculty && !activeTopic && /\b(?:sir|maam|mam|madam|prof|professor|dr|teacher|faculty)\b/i.test(qLower);
 
-      const shouldSearchImages = !isImageComplaint && !isUnlistedTeacherVisual && (isFacultyInquiry || isExplicitVisualRequest || Boolean(activeTopic));
+      // Schedule/calendar topics shouldn't attach unrelated campus photos unless user explicitly asked for photos
+      const NON_VISUAL_TOPICS = new Set([
+        'timetable', 'time table', 'schedule', 'academic calendar', 'calendar',
+        'mid term', 'mid sem', 'end term', 'exam', 'exams', 'vacation',
+        'diwali vacation', 'winter vacation', 'convocation', 'founder day',
+        'first sem', '1st sem',
+        'section a', 'section b', 'section c', 'section d', 'section e',
+        'section f', 'section g', 'section h', 'section i', 'section j',
+        'sec a', 'sec b', 'sec c', 'sec d', 'sec e', 'sec f', 'sec g', 'sec h', 'sec i', 'sec j'
+      ]);
+      const isVisualTopic = Boolean(activeTopic) && !NON_VISUAL_TOPICS.has(activeTopic);
+
+      const shouldSearchImages = !isImageComplaint && !isUnlistedTeacherVisual && (isFacultyInquiry || isExplicitVisualRequest || isVisualTopic);
       if (isExplicitVisualRequest) {
         isVisualInquiry = true;
       }
@@ -1341,14 +1357,17 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         }
       }
 
-      // 5. Curate matched campus/topic photos with strict URL uniqueness (faculty already curated locally at step 0ms)
+      // 5. Curate matched campus/topic photos with strict URL + filename uniqueness (faculty already curated locally at step 0ms)
       if (!resolvedFacultyLocally && shouldSearchImages && imgRecords.length > 0) {
         const seenUrls = new Set();
+        const seenFilenames = new Set();
         const uniqueImgRecords = imgRecords.filter(r => {
           if (!r || !r.url) return false;
           const u = r.url.toLowerCase().trim();
-          if (seenUrls.has(u)) return false;
+          const fname = u.split('?')[0].split('/').pop();
+          if (seenUrls.has(u) || (fname && seenFilenames.has(fname))) return false;
           seenUrls.add(u);
+          if (fname) seenFilenames.add(fname);
           return true;
         });
 
@@ -1623,9 +1642,13 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         this.scrollToBottom();
       };
 
-      try {
+      // Build ordered key sequence starting with currently healthy preferred key
+      const orderedKeyIndices = this.preferredGeminiKeyIndex === 1 ? [1, 0] : [0, 1];
+      let activeKeySlot = orderedKeyIndices[0] + 1;
+
+      const streamWithKey = async (apiKey, modelName) => {
         apiCallCount++;
-        const sseUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse&key=${activeGeminiApiKey}`;
+        const sseUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse&key=${apiKey}`;
         const geminiRes = await fetch(sseUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1655,7 +1678,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
 
             sseBuffer += sseDecoder.decode(value, { stream: true });
             const lines = sseBuffer.split('\n');
-            sseBuffer = lines.pop(); // keep partial trailing line
+            sseBuffer = lines.pop();
 
             for (const line of lines) {
               if (line.startsWith('data: ')) {
@@ -1672,44 +1695,75 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
             }
           }
           if (fullResponse.trim().length > 0) {
-            streamSuccess = true;
+            return { ok: true, status: 200 };
           }
         }
-      } catch (geminiErr) {
-        if (!this.abortStreaming) {
-          console.warn('Primary Gemini streaming notice, attempting fallback:', geminiErr);
+        return { ok: false, status: geminiRes.status };
+      };
+
+      // Stage 1: Try primary/preferred key, then automatically fail over to fallback key on SSE (gemini-3.5-flash-lite)
+      for (const keyIdx of orderedKeyIndices) {
+        if (this.abortStreaming || streamSuccess) break;
+        const candidateKey = geminiKeys[keyIdx];
+        if (!candidateKey) continue;
+        try {
+          const result = await streamWithKey(candidateKey, 'gemini-3.5-flash-lite');
+          if (result.ok) {
+            streamSuccess = true;
+            activeModelName = 'gemini-3.5-flash-lite';
+            activeKeySlot = keyIdx + 1;
+            this.preferredGeminiKeyIndex = keyIdx;
+            break;
+          } else {
+            console.warn(`Gemini Key #${keyIdx + 1} returned HTTP ${result.status}; failing over to next key/model...`);
+            if (result.status === 401 || result.status === 403 || result.status === 429) {
+              this.preferredGeminiKeyIndex = keyIdx === 0 ? 1 : 0;
+            }
+          }
+        } catch (geminiErr) {
+          if (!this.abortStreaming) {
+            console.warn(`Gemini Key #${keyIdx + 1} SSE notice, trying fallback:`, geminiErr);
+          }
         }
       }
 
-      // Secondary fallback if primary streaming was interrupted or failed before any tokens
+      // Stage 2: Model fallback (gemini-flash-lite-latest) across available keys if Stage 1 didn't succeed
       if (!streamSuccess && !this.abortStreaming) {
-        try {
-          apiCallCount++;
-          activeModelName = 'gemini-flash-lite-latest';
-          const backupRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${activeGeminiApiKey}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: effectiveSystemInstruction }] },
-              contents: contents,
-              generationConfig: {
-                temperature: 0.35,
-                maxOutputTokens: 600
-              }
-            }),
-            signal: this.abortController ? this.abortController.signal : undefined
-          });
+        for (const keyIdx of orderedKeyIndices) {
+          if (this.abortStreaming || streamSuccess) break;
+          const candidateKey = geminiKeys[keyIdx];
+          if (!candidateKey) continue;
+          try {
+            apiCallCount++;
+            activeModelName = 'gemini-flash-lite-latest';
+            const backupRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${candidateKey}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: effectiveSystemInstruction }] },
+                contents: contents,
+                generationConfig: {
+                  temperature: 0.35,
+                  maxOutputTokens: 600
+                }
+              }),
+              signal: this.abortController ? this.abortController.signal : undefined
+            });
 
-          if (backupRes.ok) {
-            const bData = await backupRes.json();
-            const bReply = bData.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (bReply) {
-              handleIncomingChunk(bReply);
-              streamSuccess = true;
+            if (backupRes.ok) {
+              const bData = await backupRes.json();
+              const bReply = bData.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (bReply) {
+                handleIncomingChunk(bReply);
+                streamSuccess = true;
+                activeKeySlot = keyIdx + 1;
+                this.preferredGeminiKeyIndex = keyIdx;
+                break;
+              }
             }
+          } catch (bErr) {
+            console.warn(`Fallback Gemini model notice (Key #${keyIdx + 1}):`, bErr);
           }
-        } catch (bErr) {
-          console.warn('Fallback Gemini call notice:', bErr);
         }
       }
 
@@ -1829,7 +1883,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         perfBadge.innerHTML = `⚡ <strong>${timeToFirstToken || totalGenTime}ms</strong> TTFT · ${totalGenTime}ms Total · ${apiCallCount} API Call(s) · ${isCacheHit ? 'Cache Hit' : 'Live'}`;
         messageBody.appendChild(perfBadge);
       }
-      console.log(`[PERF] TTFT: ${timeToFirstToken || totalGenTime}ms | Total: ${totalGenTime}ms | API Calls: ${apiCallCount} | Model: ${activeModelName} | History: ${contents.length} turns`);
+      console.log(`[PERF] TTFT: ${timeToFirstToken || totalGenTime}ms | Total: ${totalGenTime}ms | API Calls: ${apiCallCount} | Model: ${activeModelName} | Key #${activeKeySlot} | History: ${contents.length} turns`);
 
       // Save to chat state
       try {
