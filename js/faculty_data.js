@@ -881,7 +881,7 @@ const VERIFIED_FACULTY_DATA = [
     "id": "faculty-dr-ashwini-sharma",
     "canonical": "Dr. Ashwini Sharma",
     "shortName": "Ashwini Sharma",
-    "designation": "Associate Professor",
+    "designation": "Associate Professor & Acting Director",
     "institute": "Institute of Management",
     "aliases": [
       "dr ashwini sharma",
@@ -889,7 +889,9 @@ const VERIFIED_FACULTY_DATA = [
       "ashwini sir",
       "ashwini mam",
       "ashwini maam",
-      "dr ashwini"
+      "dr ashwini",
+      "acting director im",
+      "director im"
     ],
     "hasPhoto": true,
     "image": {
