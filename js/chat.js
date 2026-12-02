@@ -1563,7 +1563,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
 ### Visuals & Campus Photos:
 - When students ask to see photos of the campus, hostels, library, fests (Sabrang), sports, facilities, or verified faculty members (such as VC Prof. Vijaysekhar Chellaboina), relevant verified photo cards will automatically appear below your answer when available.
 - STRICT BAN ON RAW JSON & MARKDOWN IMAGE SYNTAX:
-  - NEVER output raw JSON objects, `{ "card_type": ... }`, `"image_url"`, or code blocks for photo cards.
+  - NEVER output raw JSON objects, { "card_type": ... }, "image_url", or code blocks for photo cards.
   - NEVER output markdown image syntax like ![alt](url) or ![name](url).
   - Do NOT write an exclamation mark followed by brackets under any circumstances.
   - The web interface automatically renders high-resolution verified photo cards below your answer whenever verified photos are attached.${visualAttachedNote}${dayScheduleContext}${verifiedKnowledgeBlock}${complaintNotice}${facultyNote}`;
