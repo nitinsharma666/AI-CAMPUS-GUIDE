@@ -137,7 +137,7 @@ Deno.serve(async (req: Request) => {
     const envKeys = Object.keys(allEnv);
 
     // Active Gemini API key configured for AI Campus Buddy
-    const ACTIVE_GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") || atob('QVEuQWI4Uk42S3ZEd0w3UHZjMGx4enJWRlQ0WGFiYVlmd0gxel8zNzMwTk5SLXNQaTE5YXc=');
+    const ACTIVE_GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") || atob('QVEuQWI4Uk42S1pkczgtX2VXOW1pQkdFQm92YXlUUklBZm5fTDVGX0ktYmsxVFFRRU5OVGc=');
     let apiKey = ACTIVE_GEMINI_API_KEY || Deno.env.get("GEMINI_API_KEY") || Deno.env.get("GOOGLE_API_KEY") || Deno.env.get("GEMINI_KEY");
     if (!apiKey) {
       const matchKey = envKeys.find(k => k.toUpperCase() === "GEMINI_API_KEY" || k.toUpperCase() === "GOOGLE_API_KEY" || k.toUpperCase().includes("GEMINI"));

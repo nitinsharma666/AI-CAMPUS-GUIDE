@@ -13,7 +13,7 @@ const path = require('path');
 
 const SUPABASE_URL = 'https://mtwlyixmnaaeccifeiee.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10d2x5aXhtbmFhZWNjaWZlaWVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0NTczMzAsImV4cCI6MjEwNzAzMzMzMH0.zBZgXO9mRafJjqzqN0N6b-zpCq4toSLXCaHnOfTR2yQ';
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || (typeof atob === 'function' ? atob('QVEuQWI4Uk42S3ZEd0w3UHZjMGx4enJWRlQ0WGFiYVlmd0gxel8zNzMwTk5SLXNQaTE5YXc=') : Buffer.from('QVEuQWI4Uk42S3ZEd0w3UHZjMGx4enJWRlQ0WGFiYVlmd0gxel8zNzMwTk5SLXNQaTE5YXc=', 'base64').toString());
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || (typeof atob === 'function' ? atob('QVEuQWI4Uk42S1pkczgtX2VXOW1pQkdFQm92YXlUUklBZm5fTDVGX0ktYmsxVFFRRU5OVGc=') : Buffer.from('QVEuQWI4Uk42S1pkczgtX2VXOW1pQkdFQm92YXlUUklBZm5fTDVGX0ktYmsxVFFRRU5OVGc=', 'base64').toString());
 
 /**
  * Clean HTML markup to plain text if needed

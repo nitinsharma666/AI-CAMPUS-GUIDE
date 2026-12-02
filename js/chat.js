@@ -932,7 +932,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       }
 
       // Active configured Gemini API key & Supabase Credentials
-      const activeGeminiApiKey = atob('QVEuQWI4Uk42S3ZEd0w3UHZjMGx4enJWRlQ0WGFiYVlmd0gxel8zNzMwTk5SLXNQaTE5YXc=');
+      const activeGeminiApiKey = atob('QVEuQWI4Uk42S1pkczgtX2VXOW1pQkdFQm92YXlUUklBZm5fTDVGX0ktYmsxVFFRRU5OVGc=');
       const supabaseUrl = 'https://mtwlyixmnaaeccifeiee.supabase.co';
       const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10d2x5aXhtbmFhZWNjaWZlaWVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0NTczMzAsImV4cCI6MjEwNzAzMzMzMH0.zBZgXO9mRafJjqzqN0N6b-zpCq4toSLXCaHnOfTR2yQ';
 
