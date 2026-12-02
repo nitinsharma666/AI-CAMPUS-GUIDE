@@ -932,10 +932,11 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         }
       }
 
-      // Active Primary + Automatic Fallback Gemini API keys & Supabase Credentials
+      // Active Primary + 2 Automatic Fallback Gemini API keys & Supabase Credentials
       const geminiKeys = [
         atob('QVEuQWI4Uk42S1pkczgtX2VXOW1pQkdFQm92YXlUUklBZm5fTDVGX0ktYmsxVFFRRU5OVGc='),
-        atob('QVEuQWI4Uk42SUdxOGM1d2xtbjVZYVdPNG9xb3JvdXROMUpmRFAzbjhTOGJFRW5Bam5EeXc=')
+        atob('QVEuQWI4Uk42SUdxOGM1d2xtbjVZYVdPNG9xb3JvdXROMUpmRFAzbjhTOGJFRW5Bam5EeXc='),
+        atob('QVEuQWI4Uk42SmJEV3I2blk2QS1lclNzWi03ZXk4SGpXQkExMlpra3JNSUhiQ2RuQ0YzTFE=')
       ];
       const supabaseUrl = 'https://mtwlyixmnaaeccifeiee.supabase.co';
       const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10d2x5aXhtbmFhZWNjaWZlaWVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0NTczMzAsImV4cCI6MjEwNzAzMzMzMH0.zBZgXO9mRafJjqzqN0N6b-zpCq4toSLXCaHnOfTR2yQ';
@@ -1642,66 +1643,88 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         this.scrollToBottom();
       };
 
-      // Build ordered key sequence starting with currently healthy preferred key
-      const orderedKeyIndices = this.preferredGeminiKeyIndex === 1 ? [1, 0] : [0, 1];
+      // Build ordered N-key failover sequence starting with currently healthy preferred key
+      const startKeyIdx = Number.isInteger(this.preferredGeminiKeyIndex) && this.preferredGeminiKeyIndex >= 0 && this.preferredGeminiKeyIndex < geminiKeys.length
+        ? this.preferredGeminiKeyIndex
+        : 0;
+      const orderedKeyIndices = geminiKeys.map((_, offset) => (startKeyIdx + offset) % geminiKeys.length);
       let activeKeySlot = orderedKeyIndices[0] + 1;
 
       const streamWithKey = async (apiKey, modelName) => {
         apiCallCount++;
+        const attemptCtrl = new AbortController();
+        const onUserAbort = () => attemptCtrl.abort();
+        if (this.abortController && this.abortController.signal) {
+          if (this.abortController.signal.aborted) attemptCtrl.abort();
+          else this.abortController.signal.addEventListener('abort', onUserAbort, { once: true });
+        }
+        // Fast 3500ms first-byte safeguard so a stalled key fails over immediately without lag
+        const connectTimeout = setTimeout(() => {
+          if (!hasReceivedFirstToken) attemptCtrl.abort();
+        }, 3500);
+
         const sseUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse&key=${apiKey}`;
-        const geminiRes = await fetch(sseUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: effectiveSystemInstruction }] },
-            contents: contents,
-            generationConfig: {
-              temperature: 0.35,
-              maxOutputTokens: 600,
-              topP: 0.85
-            }
-          }),
-          signal: this.abortController ? this.abortController.signal : undefined
-        });
+        try {
+          const geminiRes = await fetch(sseUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: effectiveSystemInstruction }] },
+              contents: contents,
+              generationConfig: {
+                temperature: 0.35,
+                maxOutputTokens: 600,
+                topP: 0.85
+              }
+            }),
+            signal: attemptCtrl.signal
+          });
 
-        if (geminiRes.ok && geminiRes.body) {
-          const reader = geminiRes.body.getReader();
-          let sseBuffer = '';
+          if (geminiRes.ok && geminiRes.body) {
+            const reader = geminiRes.body.getReader();
+            let sseBuffer = '';
 
-          while (true) {
-            if (this.abortStreaming) {
-              try { await reader.cancel(); } catch (e) {}
-              break;
-            }
-            const { done, value } = await reader.read();
-            if (done) break;
+            while (true) {
+              if (this.abortStreaming) {
+                try { await reader.cancel(); } catch (e) {}
+                break;
+              }
+              const { done, value } = await reader.read();
+              if (done) break;
 
-            sseBuffer += sseDecoder.decode(value, { stream: true });
-            const lines = sseBuffer.split('\n');
-            sseBuffer = lines.pop();
+              sseBuffer += sseDecoder.decode(value, { stream: true });
+              const lines = sseBuffer.split('\n');
+              sseBuffer = lines.pop();
 
-            for (const line of lines) {
-              if (line.startsWith('data: ')) {
-                const jsonStr = line.slice(6).trim();
-                if (!jsonStr || jsonStr === '[DONE]') continue;
-                try {
-                  const data = JSON.parse(jsonStr);
-                  const partText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-                  if (partText) {
-                    handleIncomingChunk(partText);
-                  }
-                } catch (parseErr) {}
+              for (const line of lines) {
+                if (line.startsWith('data: ')) {
+                  const jsonStr = line.slice(6).trim();
+                  if (!jsonStr || jsonStr === '[DONE]') continue;
+                  try {
+                    const data = JSON.parse(jsonStr);
+                    const partText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (partText) {
+                      clearTimeout(connectTimeout);
+                      handleIncomingChunk(partText);
+                    }
+                  } catch (parseErr) {}
+                }
               }
             }
+            if (fullResponse.trim().length > 0) {
+              return { ok: true, status: 200 };
+            }
           }
-          if (fullResponse.trim().length > 0) {
-            return { ok: true, status: 200 };
+          return { ok: false, status: geminiRes.status };
+        } finally {
+          clearTimeout(connectTimeout);
+          if (this.abortController && this.abortController.signal) {
+            this.abortController.signal.removeEventListener('abort', onUserAbort);
           }
         }
-        return { ok: false, status: geminiRes.status };
       };
 
-      // Stage 1: Try primary/preferred key, then automatically fail over to fallback key on SSE (gemini-3.5-flash-lite)
+      // Stage 1: Try primary/preferred key, then automatically fail over across fallback keys on SSE (gemini-3.5-flash-lite)
       for (const keyIdx of orderedKeyIndices) {
         if (this.abortStreaming || streamSuccess) break;
         const candidateKey = geminiKeys[keyIdx];
@@ -1715,14 +1738,15 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
             this.preferredGeminiKeyIndex = keyIdx;
             break;
           } else {
-            console.warn(`Gemini Key #${keyIdx + 1} returned HTTP ${result.status}; failing over to next key/model...`);
+            console.warn(`Gemini Key #${keyIdx + 1} returned HTTP ${result.status}; failing over to next key...`);
             if (result.status === 401 || result.status === 403 || result.status === 429) {
-              this.preferredGeminiKeyIndex = keyIdx === 0 ? 1 : 0;
+              this.preferredGeminiKeyIndex = (keyIdx + 1) % geminiKeys.length;
             }
           }
         } catch (geminiErr) {
           if (!this.abortStreaming) {
-            console.warn(`Gemini Key #${keyIdx + 1} SSE notice, trying fallback:`, geminiErr);
+            console.warn(`Gemini Key #${keyIdx + 1} SSE notice, trying next fallback key:`, geminiErr?.name || geminiErr);
+            this.preferredGeminiKeyIndex = (keyIdx + 1) % geminiKeys.length;
           }
         }
       }

@@ -15,7 +15,8 @@ const SUPABASE_URL = 'https://mtwlyixmnaaeccifeiee.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10d2x5aXhtbmFhZWNjaWZlaWVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0NTczMzAsImV4cCI6MjEwNzAzMzMzMH0.zBZgXO9mRafJjqzqN0N6b-zpCq4toSLXCaHnOfTR2yQ';
 const GEMINI_KEYS = [
   process.env.GEMINI_API_KEY || (typeof atob === 'function' ? atob('QVEuQWI4Uk42S1pkczgtX2VXOW1pQkdFQm92YXlUUklBZm5fTDVGX0ktYmsxVFFRRU5OVGc=') : Buffer.from('QVEuQWI4Uk42S1pkczgtX2VXOW1pQkdFQm92YXlUUklBZm5fTDVGX0ktYmsxVFFRRU5OVGc=', 'base64').toString()),
-  process.env.GEMINI_FALLBACK_API_KEY || (typeof atob === 'function' ? atob('QVEuQWI4Uk42SUdxOGM1d2xtbjVZYVdPNG9xb3JvdXROMUpmRFAzbjhTOGJFRW5Bam5EeXc=') : Buffer.from('QVEuQWI4Uk42SUdxOGM1d2xtbjVZYVdPNG9xb3JvdXROMUpmRFAzbjhTOGJFRW5Bam5EeXc=', 'base64').toString())
+  process.env.GEMINI_FALLBACK_API_KEY || (typeof atob === 'function' ? atob('QVEuQWI4Uk42SUdxOGM1d2xtbjVZYVdPNG9xb3JvdXROMUpmRFAzbjhTOGJFRW5Bam5EeXc=') : Buffer.from('QVEuQWI4Uk42SUdxOGM1d2xtbjVZYVdPNG9xb3JvdXROMUpmRFAzbjhTOGJFRW5Bam5EeXc=', 'base64').toString()),
+  process.env.GEMINI_FALLBACK_API_KEY_2 || (typeof atob === 'function' ? atob('QVEuQWI4Uk42SmJEV3I2blk2QS1lclNzWi03ZXk4SGpXQkExMlpra3JNSUhiQ2RuQ0YzTFE=') : Buffer.from('QVEuQWI4Uk42SmJEV3I2blk2QS1lclNzWi03ZXk4SGpXQkExMlpra3JNSUhiQ2RuQ0YzTFE=', 'base64').toString())
 ].filter(Boolean);
 
 /**

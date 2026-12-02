@@ -136,9 +136,10 @@ Deno.serve(async (req: Request) => {
     const allEnv = Deno.env.toObject();
     const envKeys = Object.keys(allEnv);
 
-    // Active Primary + Automatic Fallback Gemini API keys configured for AI Campus Buddy
+    // Active Primary + 2 Automatic Fallback Gemini API keys configured for AI Campus Buddy
     const PRIMARY_GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") || atob('QVEuQWI4Uk42S1pkczgtX2VXOW1pQkdFQm92YXlUUklBZm5fTDVGX0ktYmsxVFFRRU5OVGc=');
     const FALLBACK_GEMINI_KEY = Deno.env.get("GEMINI_FALLBACK_API_KEY") || atob('QVEuQWI4Uk42SUdxOGM1d2xtbjVZYVdPNG9xb3JvdXROMUpmRFAzbjhTOGJFRW5Bam5EeXc=');
+    const FALLBACK_GEMINI_KEY_2 = Deno.env.get("GEMINI_FALLBACK_API_KEY_2") || atob('QVEuQWI4Uk42SmJEV3I2blk2QS1lclNzWi03ZXk4SGpXQkExMlpra3JNSUhiQ2RuQ0YzTFE=');
     let apiKey = PRIMARY_GEMINI_KEY || Deno.env.get("GOOGLE_API_KEY") || Deno.env.get("GEMINI_KEY");
     if (!apiKey) {
       const matchKey = envKeys.find(k => k.toUpperCase() === "GEMINI_API_KEY" || k.toUpperCase() === "GOOGLE_API_KEY" || k.toUpperCase().includes("GEMINI"));
@@ -146,7 +147,7 @@ Deno.serve(async (req: Request) => {
         apiKey = allEnv[matchKey];
       }
     }
-    const candidateApiKeys = [apiKey, FALLBACK_GEMINI_KEY].filter((k, idx, arr) => Boolean(k && k.trim()) && arr.indexOf(k) === idx);
+    const candidateApiKeys = [apiKey, FALLBACK_GEMINI_KEY, FALLBACK_GEMINI_KEY_2].filter((k, idx, arr) => Boolean(k && k.trim()) && arr.indexOf(k) === idx);
 
     // If API key is not configured yet, return a friendly setup notice
     if (!apiKey || apiKey.trim() === "") {
