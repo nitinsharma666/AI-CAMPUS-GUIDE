@@ -2515,8 +2515,17 @@ input:checked + .slider:before {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center center;
   display: block;
   transition: transform 0.45s var(--ease-cinematic);
+}
+
+.chat-image-card.faculty-photo-card .chat-image-thumb-wrap {
+  aspect-ratio: 4 / 3;
+}
+
+.chat-image-card.faculty-photo-card .chat-image-thumb {
+  object-position: center 15%;
 }
 
 .chat-image-card:hover .chat-image-thumb {

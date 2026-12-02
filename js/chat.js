@@ -694,6 +694,16 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       `;
     }
 
+    const studentProfile = this.getStudentProfile();
+    const rawName = (studentProfile?.name || 'Student').trim();
+    const avatarInitials = rawName
+      .split(/\s+/)
+      .filter(Boolean)
+      .map(part => part[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() || 'ST';
+
     row.innerHTML = `
       <div class="message-body" style="text-align: right;">
         <div class="message-content">
@@ -702,7 +712,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         </div>
       </div>
       <div class="message-avatar">
-        <span>AR</span>
+        <span>${this.escapeHtml(avatarInitials)}</span>
       </div>
     `;
 
@@ -1059,127 +1069,54 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         }
       ];
 
-      // 1. Comprehensive Faculty & Campus Knowledge Directory
-      const FACULTY_DIRECTORY = [
-        {
-          canonical: 'Prof. Vijaysekhar Chellaboina',
-          shortName: 'Vijaysekhar Chellaboina',
-          aliases: ['vc', 'vc sir', 'vice chancellor', 'vice-chancellor', 'vijaysekhar', 'vijay sekhar', 'chellaboina', 'vijaysekhar chellaboina', 'prof chellaboina']
-        },
-        {
-          canonical: 'Dr. Alka Mahajan',
-          shortName: 'Alka Mahajan',
-          aliases: ['pro vc', 'pro-vc', 'pro vice chancellor', 'alka mahajan', 'alka mam', 'alka maam']
-        },
-        {
-          canonical: 'Shri Bharat Hari Singhania',
-          shortName: 'Bharat Hari Singhania',
-          aliases: ['chancellor', 'singhania', 'singhania sir', 'bharat hari singhania', 'shri bharat hari singhania']
-        },
-        {
-          canonical: 'Dr. Amar Nath Patra',
-          shortName: 'Amar Nath Patra',
-          aliases: ['ananth patra', 'anant patra', 'amar nath patra', 'amarnath patra', 'patra sir', 'dr patra', 'prof patra', 'patra']
-        },
-        {
-          canonical: 'Dr. Anant Pratap Singh',
-          shortName: 'Anant Pratap Singh',
-          aliases: ['anant pratap', 'anant pratap singh', 'ananth pratap']
-        },
-        {
-          canonical: 'Dr. Tapas Kumar',
-          shortName: 'Tapas Kumar',
-          aliases: ['tapas kumar', 'tapas', 'dean iet', 'dean engineering', 'dean of engineering', 'tapas sir', 'dr tapas']
-        },
-        {
-          canonical: 'Rattan Gangadhar',
-          shortName: 'Rattan Gangadhar',
-          aliases: ['rattan gangadhar', 'rattan', 'dean iod', 'dean design', 'rattan sir']
-        },
-        {
-          canonical: 'A Balasubramaniam',
-          shortName: 'A Balasubramaniam',
-          aliases: ['a balasubramaniam', 'balasubramaniam', 'director design', 'director iod', 'bala sir', 'director']
-        },
-        {
-          canonical: 'Dr. Sheetal Mundra',
-          shortName: 'Sheetal Mundra',
-          aliases: ['sheetal mundra', 'sheetal', 'head management', 'head im', 'sheetal mam', 'sheetal maam']
-        },
-        {
-          canonical: 'Dr. Umesh Gupta',
-          shortName: 'Umesh Gupta',
-          aliases: ['umesh gupta', 'umesh', 'dean academics', 'dean academic affairs', 'umesh sir']
-        },
-        {
-          canonical: 'Dr. Jyoti Prakash CR Naidu',
-          shortName: 'Jyoti Prakash CR Naidu',
-          aliases: ['jyoti prakash', 'naidu', 'dean r&d', 'dean research', 'jyoti prakash cr naidu']
-        },
-        {
-          canonical: 'Dr. Devisha Arunadevi Tiwari',
-          shortName: 'Devisha Arunadevi Tiwari',
-          aliases: ['devisha', 'divisha', 'devisha tiwari', 'divisha tiwari', 'devisha arunadevi tiwari', 'divisha arunadevi tiwari', 'devisha mam', 'devisha maam', 'divisha mam', 'divisha maam']
-        },
-        { canonical: 'Dr. Satveer Singh', shortName: 'Satveer Singh', aliases: ['satveer singh', 'satveer'] },
-        { canonical: 'Vishwajeet', shortName: 'Vishwajeet', aliases: ['vishwajeet'] },
-        { canonical: 'Dr. Sushant Pokhriyal', shortName: 'Sushant Pokhriyal', aliases: ['sushant pokhriyal', 'sushant'] },
-        { canonical: 'Mayank Kumar Kundalwal', shortName: 'Mayank Kumar Kundalwal', aliases: ['mayank kumar kundalwal', 'mayank kundalwal', 'mayank'] },
-        { canonical: 'Dr. Anshu Yadav', shortName: 'Anshu Yadav', aliases: ['anshu yadav', 'anshu'] },
-        { canonical: 'Dr. Abhinav Kumar Khorwal', shortName: 'Abhinav Kumar Khorwal', aliases: ['abhinav kumar khorwal', 'abhinav khorwal', 'abhinav'] },
-        { canonical: 'Suprita Talnikar', shortName: 'Suprita Talnikar', aliases: ['suprita talnikar', 'suprita'] },
-        { canonical: 'Shobha Mangal', shortName: 'Shobha Mangal', aliases: ['shobha mangal', 'shobha'] },
-        { canonical: 'Ashutosh Kumar', shortName: 'Ashutosh Kumar', aliases: ['ashutosh kumar', 'ashutosh'] },
-        { canonical: 'Dr. Krishna Chaitanya Solasa', shortName: 'Krishna Chaitanya Solasa', aliases: ['krishna chaitanya', 'krishna chaitanya solasa', 'chaitanya'] },
-        { canonical: 'Azhar Ahmed Sheikh', shortName: 'Azhar Ahmed Sheikh', aliases: ['azhar ahmed sheikh', 'azhar sheikh', 'azhar'] },
-        { canonical: 'Dr. Manju Rana', shortName: 'Manju Rana', aliases: ['manju rana', 'manju'] },
-        { canonical: 'Dr. Rohit Singh', shortName: 'Rohit Singh', aliases: ['rohit singh', 'rohit'] },
-        { canonical: 'Dr. Anamika Satrawala', shortName: 'Anamika Satrawala', aliases: ['anamika satrawala', 'anamika'] },
-        { canonical: 'Dr. Monika Soni', shortName: 'Monika Soni', aliases: ['monika soni', 'monika'] },
-        { canonical: 'Devendra Bhavsar', shortName: 'Devendra Bhavsar', aliases: ['devendra bhavsar', 'devendra'] },
-        { canonical: 'Divanshu Jain', shortName: 'Divanshu Jain', aliases: ['divanshu jain', 'divanshu'] },
-        { canonical: 'Dr. Riya Sureka', shortName: 'Riya Sureka', aliases: ['riya sureka', 'riya'] },
-        { canonical: 'Dr. Surbhi Chhabra', shortName: 'Surbhi Chhabra', aliases: ['surbhi chhabra', 'surbhi'] },
-        { canonical: 'Supriya Mishra', shortName: 'Supriya Mishra', aliases: ['supriya mishra', 'supriya'] },
-        { canonical: 'Dr. Manushi Gupta', shortName: 'Manushi Gupta', aliases: ['manushi gupta', 'manushi'] },
-        { canonical: 'Dr. Gaurav Mani Khanal', shortName: 'Gaurav Mani Khanal', aliases: ['gaurav mani khanal', 'gaurav khanal'] },
-        { canonical: 'Dr. Rabia Kamra', shortName: 'Rabia Kamra', aliases: ['rabia kamra', 'rabia'] },
-        { canonical: 'Abhishek Meena', shortName: 'Abhishek Meena', aliases: ['abhishek meena', 'abhishek'] },
-        { canonical: 'Yash Bahadur Raizada', shortName: 'Yash Bahadur Raizada', aliases: ['yash bahadur raizada', 'yash raizada', 'yash bahadur'] },
-        { canonical: 'Amitanshu Rajesh Shrivastav', shortName: 'Amitanshu Rajesh Shrivastav', aliases: ['amitanshu rajesh shrivastav', 'amitanshu shrivastav', 'amitanshu'] },
-        { canonical: 'Binil Mohan', shortName: 'Binil Mohan', aliases: ['binil mohan', 'binil'] },
-        { canonical: 'Dr. Shivram Choudhary', shortName: 'Shivram Choudhary', aliases: ['shivram choudhary', 'shivram'] },
-        { canonical: 'Dr. Anusha Hegde', shortName: 'Anusha Hegde', aliases: ['anusha hegde', 'anusha'] },
-        { canonical: 'Afreen Gani Faridi', shortName: 'Afreen Gani Faridi', aliases: ['afreen gani faridi', 'afreen faridi', 'afreen'] },
-        { canonical: 'Aman Mishra', shortName: 'Aman Mishra', aliases: ['aman mishra', 'aman'] },
-        { canonical: 'Shiva Singh', shortName: 'Shiva Singh', aliases: ['shiva singh', 'shiva'] },
-        { canonical: 'Dr. Ankush Soni', shortName: 'Ankush Soni', aliases: ['ankush soni', 'ankush'] },
-        { canonical: 'Sonali Gupta', shortName: 'Sonali Gupta', aliases: ['sonali gupta'] },
-        { canonical: 'Dr. Sonali Vyas', shortName: 'Sonali Vyas', aliases: ['sonali vyas'] },
-        { canonical: 'Dr. Amit Kumar Sinhal', shortName: 'Amit Kumar Sinhal', aliases: ['amit kumar sinhal', 'amit sinhal'] },
-        { canonical: 'Dr. Devika Kataria', shortName: 'Devika Kataria', aliases: ['devika kataria', 'devika'] },
-        { canonical: 'Dr. Lokanath Mishra', shortName: 'Lokanath Mishra', aliases: ['lokanath mishra', 'lokanath'] },
-        { canonical: 'Dr. Taruna Sunil', shortName: 'Taruna Sunil', aliases: ['taruna sunil', 'taruna'] },
-        { canonical: 'Dr. Ashish Jain', shortName: 'Ashish Jain', aliases: ['ashish jain', 'ashish'] },
-        { canonical: 'Dr. Akshat Agrawal', shortName: 'Akshat Agrawal', aliases: ['akshat agrawal', 'akshat'] },
-        { canonical: 'Dr. Punam Mishra', shortName: 'Punam Mishra', aliases: ['punam mishra', 'punam'] },
-        { canonical: 'Dr. Deepika Prakash', shortName: 'Deepika Prakash', aliases: ['deepika prakash', 'deepika'] },
-        { canonical: 'Dr. Mohd. Shahnawaz Khan', shortName: 'Mohd. Shahnawaz Khan', aliases: ['mohd shahnawaz khan', 'shahnawaz khan', 'shahnawaz'] },
-        { canonical: 'Dr. Richa Sharma', shortName: 'Richa Sharma', aliases: ['richa sharma', 'richa'] },
-        { canonical: 'Dr. Hanuman Prasad Agrawal', shortName: 'Hanuman Prasad Agrawal', aliases: ['hanuman prasad agrawal', 'hanuman prasad'] },
-        { canonical: 'Dr. Jaya Gupta', shortName: 'Jaya Gupta', aliases: ['jaya gupta', 'jaya'] },
-        { canonical: 'Dr. Pranab Roy', shortName: 'Pranab Roy', aliases: ['pranab roy', 'pranab'] },
-        { canonical: 'Dr. Vijaylakshmi', shortName: 'Vijaylakshmi', aliases: ['vijaylakshmi', 'vijaylaxmi'] },
-        { canonical: 'Dr. Nitin Vishwakarma', shortName: 'Nitin Vishwakarma', aliases: ['nitin vishwakarma', 'nitin'] },
-        { canonical: 'Dr. Ashwini Sharma', shortName: 'Ashwini Sharma', aliases: ['ashwini sharma', 'ashwini'] },
-        { canonical: 'Manish Sharma', shortName: 'Manish Sharma', aliases: ['manish sharma'] },
-        { canonical: 'Dr. Megha Sahu', shortName: 'Megha Sahu', aliases: ['megha sahu', 'megha'] },
-        { canonical: 'Gaurav Raj', shortName: 'Gaurav Raj', aliases: ['gaurav raj'] },
-        { canonical: 'Dr. Rajnish Kumar', shortName: 'Rajnish Kumar', aliases: ['rajnish kumar', 'rajnish'] },
-        { canonical: 'Dr. Rashmi Kushwaha', shortName: 'Rashmi Kushwaha', aliases: ['rashmi kushwaha', 'rashmi'] },
-        { canonical: 'Dr. Shubham Ranjan', shortName: 'Shubham Ranjan', aliases: ['shubham ranjan', 'shubham'] },
-        { canonical: 'Dr. Nitya Pawar', shortName: 'Nitya Pawar', aliases: ['nitya pawar', 'nitya'] }
-      ];
+      // 1. Comprehensive Faculty & Campus Knowledge Directory (0ms local lookup from VERIFIED_FACULTY_DATA)
+      const FACULTY_DIRECTORY = (typeof VERIFIED_FACULTY_DATA !== 'undefined' && Array.isArray(VERIFIED_FACULTY_DATA) && VERIFIED_FACULTY_DATA.length > 0)
+        ? VERIFIED_FACULTY_DATA
+        : [
+            {
+              canonical: 'Prof. Vijaysekhar Chellaboina',
+              shortName: 'Vijaysekhar Chellaboina',
+              designation: 'Vice Chancellor & Senior Professor',
+              institute: 'JK Lakshmipat University',
+              aliases: ['vc', 'vc sir', 'v c', 'v c sir', 'vice chancellor', 'vice-chancellor', 'vijaysekhar', 'vijay sekhar', 'chellaboina', 'vijaysekhar chellaboina', 'prof chellaboina'],
+              hasPhoto: true,
+              image: {
+                id: 'faculty-prof-vijaysekhar-chellaboina',
+                title: 'Prof. Vijaysekhar Chellaboina - Vice Chancellor & Senior Professor',
+                caption: 'Prof. Vijaysekhar Chellaboina, Vice Chancellor & Senior Professor at JK Lakshmipat University.',
+                url: 'https://mtwlyixmnaaeccifeiee.supabase.co/storage/v1/object/public/campus-images/faculty/faculty-prof-vijaysekhar-chellaboina.webp',
+                thumbnail_url: 'https://mtwlyixmnaaeccifeiee.supabase.co/storage/v1/object/public/campus-images/faculty/faculty-prof-vijaysekhar-chellaboina.webp',
+                fallback_url: 'https://jklu.edu.in/uploads/images/JKLU-VC.webp',
+                source_page: 'https://jklu.edu.in/about-us/leadership-insights',
+                source_label: 'Official JKLU Faculty Profile',
+                category: 'faculty',
+                attribution: 'Official JKLU Portal',
+                is_verified: true,
+                is_illustrative: false
+              },
+              bio: 'Prof. Vijaysekhar Chellaboina is the Vice Chancellor & Senior Professor at JK Lakshmipat University (JKLU), Jaipur.'
+            },
+            {
+              canonical: 'Dr. Akshay',
+              shortName: 'Akshay',
+              designation: 'Faculty – Fundamentals of Prof. Communication (CC1110)',
+              institute: 'Centre for Communication & Critical Thinking (CCCT), JKLU',
+              aliases: ['dr akshay', 'dr. akshay', 'akshay sir', 'akshay'],
+              hasPhoto: false,
+              image: null,
+              source_page: 'https://jklu.edu.in/centres/centre-for-communication-and-critical-thinking/',
+              bio: 'Dr. Akshay teaches Fundamentals of Professional Communication (CC1110) for B.Tech First Semester students at JKLU. Official photograph is not listed on the public JKLU web directory.'
+            }
+          ];
+
+      // Pre-build global longest-alias matcher so specific names ("pro vc", "akshay sir") always beat short/partial tokens ("vc")
+      const FACULTY_ALIAS_ENTRIES = [];
+      for (const f of FACULTY_DIRECTORY) {
+        for (const a of (f.aliases || [])) {
+          FACULTY_ALIAS_ENTRIES.push({ faculty: f, alias: a.toLowerCase().trim() });
+        }
+      }
+      FACULTY_ALIAS_ENTRIES.sort((a, b) => b.alias.length - a.alias.length);
 
       const CAMPUS_TOPICS = [
         'hostel', 'hostels', 'boys hostel', 'girls hostel',
@@ -1201,14 +1138,26 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
 
       function detectFacultyInText(text) {
         if (!text) return null;
-        const t = text.toLowerCase();
-        for (const f of FACULTY_DIRECTORY) {
-          const sortedAliases = [...f.aliases].sort((a, b) => b.length - a.length);
-          for (const a of sortedAliases) {
-            const reg = new RegExp(`(^|[^a-z0-9])${a.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')}([^a-z0-9]|$)`, 'i');
-            if (reg.test(t)) {
-              return f;
+        // Normalize possessives ('s) and punctuation so "v.c. sir's" -> "v c sir"
+        const normalized = text
+          .toLowerCase()
+          .replace(/['’]s\b/g, '')
+          .replace(/\./g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        for (const entry of FACULTY_ALIAS_ENTRIES) {
+          const esc = entry.alias.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+          const reg = new RegExp(`(^|[^a-z0-9])${esc}([^a-z0-9]|$)`, 'i');
+          const m = normalized.match(reg);
+          if (m) {
+            // Prevent short "vc" aliases from stealing "pro vc"
+            if (entry.alias === 'vc' || entry.alias === 'vc sir' || entry.alias === 'v c' || entry.alias === 'v c sir') {
+              const idx = m.index || 0;
+              const prefix = normalized.slice(Math.max(0, idx - 5), idx + (m[1] ? m[1].length : 0));
+              if (/\bpro\s*$/i.test(prefix)) continue;
             }
+            return entry.faculty;
           }
         }
         return null;
@@ -1246,7 +1195,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         qLower.includes('why did you show') ||
         qLower.includes('unwanted pic');
 
-      // 2. Strict Entity Resolution: Current Turn has Absolute Priority; Only Pure Followups Read History
+      // 2. Strict Entity Resolution: Current Turn has Absolute Priority; Only Immediate Preceding Turn for Pronoun Followups
       const currentTurnFaculty = detectFacultyInText(userMessage);
       const currentTurnTopic = detectCampusTopicInText(userMessage);
 
@@ -1254,20 +1203,18 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       let activeTopic = null;
 
       if (currentTurnFaculty) {
-        // Current turn explicitly named a faculty! Never look into history.
         activeFaculty = currentTurnFaculty;
       } else if (currentTurnTopic) {
-        // Current turn explicitly named a topic! Never look into history.
         activeTopic = currentTurnTopic;
       } else if (isPureFollowupOrPronoun(userMessage)) {
-        // ONLY fall back to history if user asked an explicit pronoun/follow-up ("show his pic", "where is the pics", "what are her qualifications")
-        const reversedHistory = [...conversationMessages].reverse();
-        for (const msg of reversedHistory) {
+        // Scan only the immediate previous turn (up to 3 prior messages before current prompt) so stale teachers from old topics NEVER leak!
+        const priorMessages = conversationMessages.slice(0, -1).slice(-3).reverse();
+        for (const msg of priorMessages) {
           const prevText = msg.content || '';
           if (!activeFaculty) {
             activeFaculty = detectFacultyInText(prevText);
           }
-          if (!activeTopic) {
+          if (!activeTopic && !activeFaculty) {
             activeTopic = detectCampusTopicInText(prevText);
           }
           if (activeFaculty || activeTopic) break;
@@ -1276,30 +1223,53 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
 
       const isFacultyInquiry = !isImageComplaint && Boolean(activeFaculty);
       const isExplicitVisualRequest = !isImageComplaint && (
-        /\b(?:photo|photos|pic|pics|picture|pictures|image|images|tasveer|tasveerein|gallery)\b/i.test(qLower) ||
+        /\b(?:photo|photos|pic|pics|picture|pictures|image|images|tasveer|tasveerein|gallery|portrait|dp)\b/i.test(qLower) ||
         /\b(?:show|dikha|dikhao|dikhana|dekhna|dekho|view|display|see|look at)\b/i.test(qLower) ||
         /\b(?:where\s+(?:is|are)\s+(?:the\s+)?(?:pic|pics|photo|photos|image|images|picture|pictures)|photo\s+kaha[n]?|pic\s+kaha[n]?|pics\s+kaha[n]?)\b/i.test(qLower)
       );
 
-      const shouldSearchImages = !isImageComplaint && (isFacultyInquiry || isExplicitVisualRequest || Boolean(activeTopic));
+      // Determine whether this is an unlisted person visual query (e.g. "unknown teacher pic") when NOT matched to a verified faculty or topic
+      const isUnlistedTeacherVisual = isExplicitVisualRequest && !activeFaculty && !activeTopic && /\b(?:sir|maam|mam|madam|prof|professor|dr|teacher|faculty)\b/i.test(qLower);
+
+      const shouldSearchImages = !isImageComplaint && !isUnlistedTeacherVisual && (isFacultyInquiry || isExplicitVisualRequest || Boolean(activeTopic));
       if (isExplicitVisualRequest) {
         isVisualInquiry = true;
       }
 
       // High-speed intent classification: skip slow Supabase RPC calls for queries that don't need database search
-      const isGreeting = /^(?:hi|hello|hey|namaste|kem cho|good\s+(?:morning|afternoon|evening)|wassup|yo|hola|greetings)\b/i.test(qLower) || /^(?:hi|hello|hey)\b/i.test(qLower);
+      const isGreeting = /^(?:hi|hello|hey|namaste|kem cho|good\s+(?:morning|afternoon|evening)|wassup|yo|hola|greetings)\b/i.test(qLower);
       const isGeneralCapability = /^(?:what\s+can\s+you\s+(?:do|help|assist)|who\s+are\s+you|help\s+me|kya\s+krr\s+sakte\s+ho|kya\s+kar\s+sakte\s+ho|what\s+are\s+your\s+features|features)\b/i.test(qLower);
       const isStudentIdentity = /\b(?:who\s+am\s+i|mera\s+naam|my\s+name|my\s+roll|mera\s+roll|my\s+section|mera\s+section|my\s+profile|meri\s+details)\b/i.test(qLower);
       const isConversationalAck = /^(?:ok|okay|thank\s+you|thanks|thx|shukriya|dhanyawad|got\s+it|theek\s+hai|cool|great|awesome|nice|haan|nahi|ha|bye|see\s+you)\b/i.test(qLower);
       const isWorkflowQuery = /\b(?:apply\s+for\s+leave|leave\s+application|leave\s+lena\s+hai|chhutti\s+chahiye|sick\s+leave|casual\s+leave|home\s+leave|fan\s+not\s+working|fan\s+is\s+not\s+working|ac\s+not\s+working|light\s+not\s+working|room\s+cleaning|bathroom\s+cleaning|washroom|water\s+leakage|my\s+requests)\b/i.test(qLower);
       const isDateOrDayInquiry = /\b(?:today|todays|today\'s|aaj|current\s+date|current\s+day|what\s+date|which\s+day|kal|tomorrow|yesterday|date\s+today|day\s+today|time\s+now|current\s+time|calendar|convocation|founder\'?s?\s*day|event|events|holiday|holidays|chhutti|vacation|exam|exams|mid\s*sem|mid\s*term|end\s*sem|end\s*term)\b/i.test(qLower) || qLower.includes('kal') || qLower.includes('aaj');
-      const isScheduleOrClassInquiry = /\b(?:class|classes|timetable|time\s+table|schedule|period|lecture|teacher|teachers|lab|labs|faculty)\b/i.test(qLower);
-      const isMakerInquiry = /\b(?:maker|created\s+you|built\s+you|developed\s+you|who\s+are\s+you|kiska\s+project|kisne\s+banaya|nitin|sharma)\b/i.test(qLower);
+      const isScheduleOrClassInquiry = /\b(?:class|classes|timetable|time\s+table|schedule|period|lecture|lectures|lab|labs)\b/i.test(qLower);
+      const isMakerInquiry = /\b(?:maker|created\s+you|built\s+you|developed\s+you|who\s+are\s+you|kiska\s+project|kisne\s+banaya|nitin\s+sharma)\b/i.test(qLower);
 
-      // Fast-path: If query is greeting, capability, identity, ack, workflow, date/calendar, or maker, and no specific faculty/topic/image was requested, skip Supabase RPC
-      const isSelfContainedInMemoryQuery = (isGreeting || isGeneralCapability || isStudentIdentity || isConversationalAck || isWorkflowQuery || isDateOrDayInquiry || isMakerInquiry) && !activeFaculty && !activeTopic && !isExplicitVisualRequest;
+      // 0ms Local Fast-Path for Verified Faculty (Zero Supabase network delay!)
+      let resolvedFacultyLocally = false;
+      let facultyPhotoMissingNote = '';
+      if (isFacultyInquiry && activeFaculty) {
+        resolvedFacultyLocally = true;
+        if (activeFaculty.hasPhoto && activeFaculty.image) {
+          responseImages = [{ ...activeFaculty.image }];
+        } else {
+          // Faculty exists (e.g. Dr. Akshay from timetable) but has NO photo in public directory!
+          responseImages = [];
+          facultyPhotoMissingNote = `\n\n### STRICT FACULTY PHOTO NOTICE:\n- The student is asking about **${activeFaculty.canonical}** (${activeFaculty.designation}, ${activeFaculty.institute}).\n- Official photograph status: **NOT AVAILABLE** on JKLU's public online faculty gallery.\n- Honestly inform the student that ${activeFaculty.canonical}'s photo is not published in the public JKLU faculty directory, and share their verified course/department details instead.\n- STRICT RULE: NEVER attach any other faculty member's photograph, NEVER apologize excessively, and NEVER output JSON or {"card_type":...}.`;
+        }
+      } else if (isUnlistedTeacherVisual) {
+        resolvedFacultyLocally = true;
+        responseImages = [];
+        facultyPhotoMissingNote = `\n\n### STRICT FACULTY PHOTO NOTICE:\n- No verified photograph exists in JKLU's public faculty photo directory for the requested teacher name.\n- Politely tell the student their official photo is not publicly listed on the JKLU faculty portal (https://jklu.edu.in/faculty/) and NEVER output raw JSON or show a different teacher's photo.`;
+      }
 
-      // 3. Extract search query for Supabase PostgreSQL retrieval
+      // Fast-path: Skip Supabase RPC for queries already satisfied locally in 0ms
+      const isSelfContainedInMemoryQuery =
+        resolvedFacultyLocally ||
+        ((isGreeting || isGeneralCapability || isStudentIdentity || isConversationalAck || isWorkflowQuery || isDateOrDayInquiry || isMakerInquiry) && !activeFaculty && !activeTopic && !isExplicitVisualRequest);
+
+      // 3. Extract search query for Supabase PostgreSQL retrieval (for non-faculty campus topics)
       const cleanKeyword = qLower
         .replace(/[^\w\s\.-]/g, ' ')
         .replace(/\b(?:show|showing|me|us|photos|photo|pic|pics|picture|pictures|images|image|tasveer|tasveerein|gallery|dikhao|dikha|dikhana|dekho|dekhna|tell|about|who|where|when|why|is|are|was|were|the|some|any|all|of|in|at|on|for|from|with|by|a|an|and|or|ke|ki|ka|ko|se|batao|kaisa|hai|hain|sir|maam|madam|ji|karo|kijiye|please|can|could|would|you|her|his|their|this|that)\b/gi, ' ')
@@ -1313,57 +1283,66 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         queryText = activeTopic;
       }
 
-      // 4. Parallel high-speed retrieval from Supabase PostgreSQL with in-memory caching
+      // 4. Parallel high-speed retrieval from Supabase PostgreSQL with independent KB & Image caching
       let kbRecords = [];
       let imgRecords = [];
 
       if (!isSelfContainedInMemoryQuery) {
         const cacheKey = (activeFaculty?.shortName || activeTopic || cleanKeyword || userMessage).toLowerCase().trim();
         const cachedKb = getCachedKnowledge(cacheKey);
-        const cachedImg = shouldSearchImages ? getCachedImage(cacheKey) : [];
+        const cachedImg = shouldSearchImages ? getCachedImage(cacheKey) : null;
 
         if (cachedKb) {
           kbRecords = cachedKb;
-          isCacheHit = true;
         }
         if (shouldSearchImages && cachedImg && cachedImg.length > 0) {
           imgRecords = cachedImg;
+        }
+
+        const needKbFetch = !cachedKb;
+        const needImgFetch = shouldSearchImages && (!cachedImg || cachedImg.length === 0);
+
+        if (needKbFetch && needImgFetch) {
+          // Both missing: full cache miss
+        } else if (!needKbFetch || !needImgFetch) {
           isCacheHit = true;
         }
 
-        if (!isCacheHit) {
+        if (needKbFetch || needImgFetch) {
           try {
-            apiCallCount += (shouldSearchImages ? 2 : 1);
+            apiCallCount += (needKbFetch ? 1 : 0) + (needImgFetch ? 1 : 0);
             const [kbResult, imgResult] = await Promise.all([
-              fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_knowledge`, {
+              needKbFetch ? fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_knowledge`, {
                 method: 'POST',
                 headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Content-Type': 'application/json' },
                 body: JSON.stringify({ query_text: queryText, match_count: 6 }),
-                signal: AbortSignal.timeout(900)
-              }).then(r => r.ok ? r.json() : []).catch(() => []),
+                signal: AbortSignal.timeout(2500)
+              }).then(r => r.ok ? r.json() : []).catch(() => []) : Promise.resolve(kbRecords),
 
-              shouldSearchImages ? fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_images`, {
+              needImgFetch ? fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_images`, {
                 method: 'POST',
                 headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Content-Type': 'application/json' },
                 body: JSON.stringify({ query_text: queryText, match_limit: 6 }),
-                signal: AbortSignal.timeout(900)
-              }).then(r => r.ok ? r.json() : []).catch(() => []) : Promise.resolve([])
+                signal: AbortSignal.timeout(2500)
+              }).then(r => r.ok ? r.json() : []).catch(() => []) : Promise.resolve(imgRecords)
             ]);
 
-            kbRecords = Array.isArray(kbResult) ? kbResult : [];
-            imgRecords = Array.isArray(imgResult) ? imgResult : [];
-
-            if (kbRecords.length > 0) setCachedKnowledge(cacheKey, kbRecords);
-            if (imgRecords.length > 0) setCachedImage(cacheKey, imgRecords);
+            if (needKbFetch) {
+              kbRecords = Array.isArray(kbResult) ? kbResult : [];
+              if (kbRecords.length > 0) setCachedKnowledge(cacheKey, kbRecords);
+            }
+            if (needImgFetch) {
+              imgRecords = Array.isArray(imgResult) ? imgResult : [];
+              if (imgRecords.length > 0) setCachedImage(cacheKey, imgRecords);
+            }
           } catch (rpcErr) {
             console.warn('Direct RPC retrieval notice:', rpcErr);
           }
         }
       }
 
-      // 5. Curate matched photos with verified identity assurance & strict URL uniqueness
-      if (shouldSearchImages && imgRecords.length > 0) {
-        // Enforce strict uniqueness: never display cards with duplicate images
+      // 5. Curate matched campus/topic photos with strict URL uniqueness (faculty already curated locally at step 0ms)
+      if (!resolvedFacultyLocally && shouldSearchImages && imgRecords.length > 0) {
         const seenUrls = new Set();
         const uniqueImgRecords = imgRecords.filter(r => {
           if (!r || !r.url) return false;
@@ -1373,29 +1352,26 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
           return true;
         });
 
-        if (activeFaculty) {
-          // STRICT IDENTITY MATCH: Only display an image if it actually belongs to the active faculty!
-          const fKeywords = activeFaculty.shortName.toLowerCase().split(/\s+/).filter(w => w.length > 2);
-          const facultyMatch = uniqueImgRecords.find(r => {
-            const idOrTitle = ((r.id || '') + ' ' + (r.title || '')).toLowerCase();
-            return fKeywords.some(kw => idOrTitle.includes(kw));
-          });
-          if (facultyMatch) {
-            responseImages = [facultyMatch];
-          }
-        } else if (activeTopic) {
+        if (activeTopic) {
           const facilityImgs = uniqueImgRecords.filter(r => r.category !== 'faculty' && !(r.id && r.id.startsWith('faculty-')));
           responseImages = facilityImgs.length > 0 ? facilityImgs.slice(0, 4) : uniqueImgRecords.slice(0, 2);
         } else if (isExplicitVisualRequest) {
-          responseImages = uniqueImgRecords.slice(0, 3);
+          // For general non-faculty visual queries, avoid mistakenly showing random faculty portraits unless relevant
+          const nonFacultyImgs = uniqueImgRecords.filter(r => r.category !== 'faculty' && !(r.id && r.id.startsWith('faculty-')));
+          responseImages = nonFacultyImgs.length > 0 ? nonFacultyImgs.slice(0, 3) : uniqueImgRecords.slice(0, 3);
         }
       }
 
       // 6. Construct Grounded Knowledge Context for Gemini
       let verifiedKnowledgeBlock = '';
-      if (kbRecords.length > 0) {
+      if (resolvedFacultyLocally && activeFaculty && activeFaculty.bio) {
+        verifiedKnowledgeBlock = `\n\n### VERIFIED OFFICIAL JKLU FACULTY PROFILE:\n**Name:** ${activeFaculty.canonical}\n**Designation:** ${activeFaculty.designation || 'Faculty'}\n**Institute:** ${activeFaculty.institute || 'JKLU'}\n**Source:** ${activeFaculty.image?.source_page || activeFaculty.source_page || 'https://jklu.edu.in/'}\n\n${activeFaculty.bio}`;
+      } else if (kbRecords.length > 0) {
         verifiedKnowledgeBlock = '\n\n### VERIFIED OFFICIAL JKLU CAMPUS KNOWLEDGE:\n' +
           kbRecords.map(r => `**Source Page: [${r.title}](${r.source_url})**\n${r.content.trim()}`).join('\n\n---\n\n');
+      }
+      if (facultyPhotoMissingNote) {
+        verifiedKnowledgeBlock += facultyPhotoMissingNote;
       }
 
       let complaintNotice = '';
@@ -1404,11 +1380,11 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       }
 
       const visualAttachedNote = (responseImages.length > 0)
-        ? `\n\n### VISUAL CARDS ATTACHED:\n- High-resolution verified photo card(s) for this topic are actively attached and displayed right below your message bubble.\n- Confidently introduce the photos in a warm, welcoming sentence (e.g. "Here are the photos of...", "Yeh lijiye official photos..."). Do NOT apologize or tell the user to refresh, because the images are already attached directly beneath your response!`
+        ? `\n\n### VISUAL CARDS ATTACHED:\n- Verified high-resolution official photo card(s) for **${activeFaculty ? activeFaculty.canonical : (activeTopic || 'this topic')}** are ALREADY attached and displayed directly beneath your message bubble!\n- Confidently confirm this in a warm sentence (e.g. "Yeh rahi ${activeFaculty ? activeFaculty.canonical : 'official'} ki photo..." or "Here is ${activeFaculty ? activeFaculty.canonical + "'s" : 'the'} official photograph below!").\n- STRICT BAN: NEVER output JSON, NEVER write {"card_type": ...}, NEVER print image URLs, and NEVER say "I cannot display images"!`
         : '';
 
-      const facultyNote = (responseImages.length > 0 && isFacultyInquiry) 
-        ? '\n- Note: The official photograph of this faculty member is displayed below in the card.' 
+      const facultyNote = (responseImages.length > 0 && isFacultyInquiry && activeFaculty) 
+        ? `\n- Note: ${activeFaculty.canonical}'s official verified photograph is displayed in the card below.` 
         : '';
 
       // Real-time temporal context (India / Jaipur Standard Time)
@@ -1585,11 +1561,12 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
   - If their photo is displayed below, you may mention that their official photo is shown below.
 
 ### Visuals & Campus Photos:
-- When students ask to see photos of the campus, hostels, library, fests (Sabrang), sports, or facilities, relevant verified photos will automatically appear in photo cards below your answer.
-- STRICT BAN ON MARKDOWN IMAGE SYNTAX:
+- When students ask to see photos of the campus, hostels, library, fests (Sabrang), sports, facilities, or verified faculty members (such as VC Prof. Vijaysekhar Chellaboina), relevant verified photo cards will automatically appear below your answer when available.
+- STRICT BAN ON RAW JSON & MARKDOWN IMAGE SYNTAX:
+  - NEVER output raw JSON objects, `{ "card_type": ... }`, `"image_url"`, or code blocks for photo cards.
   - NEVER output markdown image syntax like ![alt](url) or ![name](url).
   - Do NOT write an exclamation mark followed by brackets under any circumstances.
-  - The web interface automatically renders high-resolution verified photo cards below your answer.${visualAttachedNote}${dayScheduleContext}${verifiedKnowledgeBlock}${complaintNotice}${facultyNote}`;
+  - The web interface automatically renders high-resolution verified photo cards below your answer whenever verified photos are attached.${visualAttachedNote}${dayScheduleContext}${verifiedKnowledgeBlock}${complaintNotice}${facultyNote}`;
 
       // 6. Format compact multi-turn conversation contents for Gemini (sliding window of last 6 messages)
       const windowMessages = conversationMessages.slice(-6);
@@ -1605,10 +1582,20 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         contents.push({ role: 'user', parts: [{ text: userMessage || 'Hello' }] });
       }
 
-      // 7. Ultra-fast real-time SSE streaming generation via Gemini 3.1 Flash Lite
+      // 7. Ultra-fast real-time SSE streaming generation via Gemini 3.5 Flash Lite (~430ms TTFT)
       let streamSuccess = false;
       let hasReceivedFirstToken = false;
+      let activeModelName = 'gemini-3.5-flash-lite';
       const sseDecoder = new TextDecoder('utf-8');
+
+      const stripLeakedCardSyntax = (text) => {
+        if (!text) return '';
+        return text
+          .replace(/```json[\s\S]*?"card_type"[\s\S]*?```/gi, '')
+          .replace(/\{[\s\S]*?"card_type"\s*:[\s\S]*?\}/gi, '')
+          .replace(/!\s*\[([^\]]*)\](?:\([^\)]*\))?/g, '')
+          .replace(/https?:\/\/[^\s]+\.(?:webp|jpg|jpeg|png|svg|gif)\b/gi, '');
+      };
 
       const handleIncomingChunk = (chunkText) => {
         if (!chunkText) return;
@@ -1627,10 +1614,8 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         }
         fullResponse += chunkText;
 
-        // Strip inline markdown image syntax or bare media URLs on the fly
-        const cleanDisplayText = fullResponse
-          .replace(/!\s*\[([^\]]*)\](?:\([^\)]*\))?/g, '')
-          .replace(/https?:\/\/[^\s]+\.(?:webp|jpg|jpeg|png|svg|gif)\b/gi, '');
+        // Strip inline markdown image syntax, bare media URLs, or accidental JSON cards on the fly
+        const cleanDisplayText = stripLeakedCardSyntax(fullResponse);
 
         if (streamTextSpan) {
           streamTextSpan.innerHTML = this.formatMarkdown(cleanDisplayText);
@@ -1640,7 +1625,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
 
       try {
         apiCallCount++;
-        const sseUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:streamGenerateContent?alt=sse&key=${activeGeminiApiKey}`;
+        const sseUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse&key=${activeGeminiApiKey}`;
         const geminiRes = await fetch(sseUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1700,6 +1685,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       if (!streamSuccess && !this.abortStreaming) {
         try {
           apiCallCount++;
+          activeModelName = 'gemini-flash-lite-latest';
           const backupRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${activeGeminiApiKey}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1768,10 +1754,8 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
           }
         }
 
-        // Clean final text
-        let finalClean = fullResponse
-          .replace(/!\s*\[([^\]]*)\](?:\([^\)]*\))?/g, '')
-          .replace(/https?:\/\/[^\s]+\.(?:webp|jpg|jpeg|png|svg|gif)\b/gi, '')
+        // Clean final text (including stripping any leaked raw JSON cards or markdown image syntax)
+        let finalClean = stripLeakedCardSyntax(fullResponse)
           .replace(/\n{3,}/g, '\n\n')
           .trim();
 
@@ -1831,7 +1815,9 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         }
         this.renderImagesBlock(messageBody, displayImages);
       } else if (isVisualInquiry) {
-        this.renderNoImagesNotice(messageBody, 'https://jklu.edu.in/festivals-and-events/');
+        const noticeUrl = activeFaculty?.source_page || 'https://jklu.edu.in/faculty/';
+        const noticeSubject = activeFaculty ? activeFaculty.canonical : (isUnlistedTeacherVisual ? 'this faculty member' : 'this specific topic');
+        this.renderNoImagesNotice(messageBody, noticeUrl, noticeSubject);
       }
 
       // Dev-Mode Response Performance Telemetry (active only in dev or ?debug=1)
@@ -1843,7 +1829,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         perfBadge.innerHTML = `⚡ <strong>${timeToFirstToken || totalGenTime}ms</strong> TTFT · ${totalGenTime}ms Total · ${apiCallCount} API Call(s) · ${isCacheHit ? 'Cache Hit' : 'Live'}`;
         messageBody.appendChild(perfBadge);
       }
-      console.log(`[PERF] TTFT: ${timeToFirstToken || totalGenTime}ms | Total: ${totalGenTime}ms | API Calls: ${apiCallCount} | Model: gemini-3.1-flash-lite | History: ${contents.length} turns`);
+      console.log(`[PERF] TTFT: ${timeToFirstToken || totalGenTime}ms | Total: ${totalGenTime}ms | API Calls: ${apiCallCount} | Model: ${activeModelName} | History: ${contents.length} turns`);
 
       // Save to chat state
       try {
@@ -1915,7 +1901,8 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
 
     uniqueImages.forEach(img => {
       const card = document.createElement('div');
-      card.className = 'chat-image-card';
+      const isFacultyCard = img.category === 'faculty' || (img.id && img.id.startsWith('faculty-'));
+      card.className = isFacultyCard ? 'chat-image-card faculty-photo-card' : 'chat-image-card';
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
       card.setAttribute('aria-label', `View ${img.title || 'campus photo'}`);
@@ -2027,7 +2014,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
   }
 
   // Render polite notice when no photos are publicly available for a visual query
-  renderNoImagesNotice(messageBody, officialUrl = 'https://jklu.edu.in/') {
+  renderNoImagesNotice(messageBody, officialUrl = 'https://jklu.edu.in/', subjectName = 'this specific topic') {
     if (!messageBody) return;
     if (messageBody.querySelector('.chat-no-images-notice') || messageBody.querySelector('.chat-images-container')) return;
 
@@ -2040,7 +2027,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         <line x1="12" y1="16" x2="12.01" y2="16"/>
       </svg>
       <div>
-        <span>Verified photographs for this specific topic are currently not listed in the public university gallery. You can explore official campus facilities, departments, and event galleries directly at the </span>
+        <span>Verified photographs for <strong>${this.escapeHtml(subjectName)}</strong> are currently not listed in the public university gallery. You can explore official faculty profiles and campus galleries directly at the </span>
         <a href="${this.escapeHtml(officialUrl)}" target="_blank" rel="noopener noreferrer">Official JKLU Portal</a>.
       </div>
     `;
@@ -2196,7 +2183,9 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
   formatMarkdown(content) {
     if (!content) return '';
 
-    let html = content;
+    let html = content
+      .replace(/```json[\s\S]*?"card_type"[\s\S]*?```/gi, '')
+      .replace(/\{[\s\S]*?"card_type"\s*:[\s\S]*?\}/gi, '');
 
     // Code blocks with syntax wrappers
     html = html.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (match, lang, code) => {
