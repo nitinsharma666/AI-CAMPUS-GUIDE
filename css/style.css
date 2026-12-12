@@ -70,6 +70,7 @@
 html, body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background-color: var(--bg-space);
   color: var(--text-main);
@@ -78,6 +79,13 @@ html, body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+button, a, input, select, textarea {
+  touch-action: manipulation;
 }
 
 button, input, textarea {
@@ -2368,8 +2376,14 @@ input:checked + .slider:before {
     top: 0;
     left: 0;
     bottom: 0;
+    height: 100%;
+    height: 100dvh;
+    width: min(84vw, 310px);
+    min-width: min(84vw, 310px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     transform: translateX(0);
-    box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.45);
+    z-index: 55;
   }
   
   .sidebar.collapsed {
@@ -2381,8 +2395,9 @@ input:checked + .slider:before {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.6);
+    background: rgba(15, 23, 42, 0.55);
     backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
     z-index: 45;
   }
 
@@ -2393,29 +2408,361 @@ input:checked + .slider:before {
   .prompt-starters-grid {
     grid-template-columns: 1fr;
   }
+
+  .chat-viewport {
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sidebar-scroll {
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .history-delete-btn {
+    opacity: 0.75;
+    padding: 6px 8px;
+  }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .chat-header {
-    padding: 0 16px;
+    height: 58px;
+    padding: 0 12px;
+    gap: 8px;
   }
 
-  .chat-composer-container {
-    padding: 0 14px 14px;
+  .header-left {
+    min-width: 0;
+    flex: 1 1 auto;
+    gap: 8px;
   }
 
-  .welcome-main-title {
-    font-size: 30px;
+  .model-badge-trigger {
+    min-width: 0;
+    max-width: 100%;
+    padding: 5px 10px;
+    gap: 6px;
+  }
+
+  .model-name {
+    font-size: 13.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .model-mode {
+    display: none;
+  }
+
+  .header-right {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .telemetry-pill {
+    display: none;
+  }
+
+  /* Prevent iOS Safari automatic zoom on input focus */
+  .composer-textarea,
+  .sidebar-search input,
+  .crystal-input,
+  .crystal-select {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .opening-screen-container {
+    overflow-y: auto;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 12px calc(24px + env(safe-area-inset-bottom, 0px));
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .opening-top-header {
+    padding: 12px 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .header-logo-chip {
+    padding: 6px 12px 6px 6px;
+    gap: 8px;
+  }
+
+  .header-chip-title {
+    font-size: 12px;
+  }
+
+  .header-chip-sub {
+    font-size: 9px;
+  }
+
+  .skip-intro-header-btn {
+    padding: 7px 14px;
+    font-size: 12px;
+  }
+
+  .header-key-badge,
+  .key-shortcut,
+  .enter-btn-key-badge,
+  .crystal-key-badge,
+  .intro-enter-hint {
+    display: none !important;
+  }
+
+  .opening-content-stage {
+    padding: 56px 12px 16px;
   }
 
   .logo-glass-pedestal {
     width: 86px;
     height: 86px;
+    border-radius: 22px;
   }
 
   .college-logo-img {
     width: 60px;
     height: 60px;
+  }
+
+  .jklu-typed-text.light-typed,
+  .jklu-typed-text,
+  .jklu-cursor.light-cursor,
+  .jklu-cursor {
+    font-size: clamp(32px, 10vw, 44px);
+    letter-spacing: 2px;
+  }
+
+  .jklu-subtext.light-subtext,
+  .jklu-subtext {
+    font-size: 10.5px;
+    letter-spacing: 1.6px;
+    text-align: center;
+  }
+
+  .jklu-tagline.light-tagline,
+  .jklu-tagline {
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-align: center;
+  }
+
+  .finale-community-card.light-community-card,
+  .finale-community-card {
+    padding: 16px 14px;
+    border-radius: 18px;
+    gap: 8px;
+  }
+
+  .finale-credentials-strip {
+    gap: 6px;
+  }
+
+  .credential-tag.light-cred-tag,
+  .credential-tag {
+    font-size: 10px;
+    padding: 3px 9px;
+  }
+
+  .finale-tagline.light-tagline-quote,
+  .finale-tagline {
+    font-size: 12px;
+  }
+
+  .enter-campus-main-btn.light-main-btn,
+  .enter-campus-main-btn {
+    width: 100%;
+    padding: 13px 20px;
+    font-size: 14.5px;
+  }
+
+  /* Main Chat Mobile Layout */
+  .app-layout {
+    height: 100%;
+    height: 100dvh;
+  }
+
+  .header-icon-btn.campus-tour-header-btn {
+    padding: 0 10px;
+    height: 34px;
+    font-size: 12px;
+  }
+
+  .header-icon-btn.campus-tour-header-btn .tour-text {
+    display: none;
+  }
+
+  .header-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .welcome-hero {
+    padding: 20px 14px 16px;
+    gap: 14px;
+  }
+
+  .hero-emblem-container {
+    width: 68px;
+    height: 68px;
+  }
+
+  .hero-jklu-logo {
+    width: 56px;
+    height: 56px;
+  }
+
+  .welcome-hero h1 {
+    font-size: 24px;
+    line-height: 1.25;
+  }
+
+  .hero-subtitle {
+    font-size: 13.5px;
+  }
+
+  .hero-student-chip {
+    font-size: 11.5px;
+    padding: 5px 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .starter-card {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .chat-viewport {
+    padding: 14px 0;
+  }
+
+  .chat-messages-stream {
+    padding: 0 10px;
+    gap: 18px;
+  }
+
+  .message-row {
+    gap: 10px;
+  }
+
+  .message-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+
+  .message-row.user .message-content {
+    max-width: 88%;
+    padding: 10px 14px;
+    border-radius: 16px 16px 4px 16px;
+    font-size: 14.5px;
+  }
+
+  .message-row.assistant .message-content {
+    padding: 12px 14px;
+    border-radius: 14px;
+    font-size: 14.5px;
+    min-width: 0;
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+
+  .message-content table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .code-block-wrapper pre {
+    padding: 12px;
+    font-size: 12.5px;
+  }
+
+  .chat-images-container {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .chat-image-card {
+    max-width: 100%;
+  }
+
+  .chat-composer-container {
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .composer-box {
+    border-radius: 20px;
+    padding: 5px 6px 5px 10px;
+    gap: 6px;
+  }
+
+  .composer-textarea {
+    min-height: 38px;
+    padding: 8px 2px;
+  }
+
+  .attach-btn,
+  .send-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .composer-disclaimer {
+    font-size: 10.5px;
+    margin-top: 6px;
+  }
+
+  .scroll-bottom-btn {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    right: 14px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .modal-backdrop {
+    padding: 12px;
+  }
+
+  .modal-card {
+    max-height: 90dvh;
+    overflow-y: auto;
+    border-radius: 16px;
+  }
+}
+
+@media (max-width: 380px) {
+  .brand-emblem-small,
+  .message-row.assistant .message-avatar {
+    width: 28px;
+    height: 28px;
+  }
+
+  .header-right {
+    gap: 4px;
+  }
+
+  .header-icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .header-icon-btn.campus-tour-header-btn {
+    width: auto;
+    height: 30px;
+    padding: 0 8px;
+  }
+
+  .model-name {
+    font-size: 12.5px;
+  }
+
+  .student-profile-pill {
+    padding: 3px 8px 3px 4px;
   }
 }
 
@@ -3245,20 +3592,93 @@ input:checked + .slider:before {
 }
 
 @media (max-width: 640px) {
-  .diamond-card-container {
-    padding: 30px 20px 24px;
-    clip-path: polygon(
-      18px 0%, calc(100% - 18px) 0%,
-      100% 18px, 100% calc(100% - 18px),
-      calc(100% - 18px) 100%, 18px 100%,
-      0% calc(100% - 18px), 0% 18px
-    );
+  .student-onboarding-backdrop {
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(16px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    align-items: flex-start;
+    -webkit-overflow-scrolling: touch;
   }
-  .diamond-grid-row {
+
+  .crystal-glass-card-3d {
+    margin: auto 0;
+    padding: 22px 16px 18px;
+    border-radius: 22px;
+    max-height: calc(100dvh - 28px);
+    overflow-y: auto !important;
+    transform: none;
+  }
+
+  .crystal-title {
+    font-size: 21px;
+  }
+
+  .crystal-subtitle {
+    font-size: 12.5px;
+    margin-bottom: 16px;
+  }
+
+  .crystal-grid-row {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
+
+  .crystal-actions-row {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .crystal-submit-btn,
+  .crystal-skip-btn {
+    width: 100%;
+    padding: 13px 16px;
+    text-align: center;
+  }
+
+  .student-profile-pill {
+    max-width: 112px;
+    padding: 4px 8px 4px 5px;
+    gap: 5px;
+  }
+
+  .student-pill-name {
+    max-width: 58px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 11px;
+  }
+
   .student-pill-meta {
     display: none;
+  }
+
+  .image-lightbox-modal {
+    padding: 10px;
+  }
+
+  .lightbox-dialog {
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 16px;
+  }
+
+  .lightbox-header-row {
+    padding: 12px 14px;
+  }
+
+  .lightbox-image-wrap {
+    padding: 12px;
+    max-height: 55dvh;
+  }
+
+  .lightbox-image-wrap img {
+    max-height: 50dvh;
+  }
+
+  .lightbox-footer-row {
+    padding: 12px 14px;
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 

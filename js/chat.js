@@ -112,6 +112,9 @@ class ChatEngine {
     this.setupStarterPrompts();
     this.adjustTextareaHeight();
     this.updateStudentWelcomeUI();
+    if (window.innerWidth <= 900) {
+      this.toggleSidebar(false);
+    }
     window.addEventListener('studentProfileUpdated', () => this.updateStudentWelcomeUI());
     if (window.soundEngine) {
       this.updateSoundIcon(window.soundEngine.enabled);
@@ -235,7 +238,30 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
           }
         }
       });
+
+      this.inputBox.addEventListener('focus', () => {
+        if (window.innerWidth <= 900) {
+          setTimeout(() => this.scrollToBottom(), 260);
+        }
+      });
     }
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => {
+        if (window.innerWidth <= 900) {
+          this.scrollToBottom();
+        }
+      });
+    }
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth <= 900 && this.sidebar && !this.sidebar.classList.contains('collapsed')) {
+        // Keep backdrop in sync on responsive transition
+        if (this.sidebarBackdrop) this.sidebarBackdrop.classList.add('active');
+      } else if (window.innerWidth > 900 && this.sidebarBackdrop) {
+        this.sidebarBackdrop.classList.remove('active');
+      }
+    });
 
     // New Chat Button
     if (this.newChatBtn) {
@@ -421,6 +447,10 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         e.preventDefault();
         this.startNewConversation();
       }
+      // Escape: Close mobile sidebar drawer
+      if (e.key === 'Escape' && window.innerWidth <= 900 && this.sidebar && !this.sidebar.classList.contains('collapsed')) {
+        this.toggleSidebar(false);
+      }
       // ⌘[ or Ctrl+[: Toggle Sidebar
       if ((e.metaKey || e.ctrlKey) && e.key === '[') {
         e.preventDefault();
@@ -498,6 +528,9 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
     this.welcomeHero.style.display = 'flex';
     this.renderChatHistory();
     this.inputBox.value = '';
+    if (window.innerWidth <= 900) {
+      this.toggleSidebar(false);
+    }
     this.adjustTextareaHeight();
     this.toggleSendButton();
     this.inputBox.focus();
