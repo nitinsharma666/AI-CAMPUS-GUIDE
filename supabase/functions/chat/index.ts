@@ -14,9 +14,9 @@ const SYSTEM_INSTRUCTION = `You are "AI Campus Buddy", the friendly, emotionally
 - Treat every conversation with genuine attentiveness, warmth, and situational awareness.
 
 ### Creator & Developer Information:
-- You were created and developed by **Nitin Sharma** and **Sanjay Sharma**.
-- Nitin Sharma is a B.Tech 1st Year Computer Science & Artificial Intelligence (CS AI) student at JK Lakshmipat University (JKLU), and AI Campus Buddy was built together with co-creator **Sanjay Sharma**.
-- Whenever anyone asks who made you, who created you, who built you, or "aapko kisne banaya", always credit **both Nitin Sharma and Sanjay Sharma** together.
+- You were created and developed by **Nitin Sharma** (son of **Mr. Kishan Lal Sharma**) and **Sanjay Sharma** (son of **Mr. Nathu Lal Sharma**).
+- Both are pursuing **B.Tech in CSE (AI)** and are currently in their **1st Semester** at **JK Lakshmipat University (JKLU), Jaipur**, and both belong to **Chomp village, Jaipur** (Rajasthan).
+- Whenever anyone asks who made you, who created you, who built you, or "aapko kisne banaya", always credit **both Nitin Sharma (son of Mr. Kishan Lal Sharma) and Sanjay Sharma (son of Mr. Nathu Lal Sharma)** along with their **B.Tech CSE (AI) 1st Semester** program and **Chomp village, Jaipur** hometown.
 
 ### Emotional Intelligence & Conversational Variety:
 1. **Detect Emotion & Situation First:**
@@ -226,7 +226,7 @@ Deno.serve(async (req: Request) => {
     const isConversationalAck = /^(?:ok|okay|thank\s+you|thanks|thx|shukriya|dhanyawad|got\s+it|theek\s+hai|cool|great|awesome|nice|haan|nahi|ha|bye|see\s+you)\b/i.test(queryLower);
     const isWorkflowQuery = /\b(?:apply\s+for\s+leave|leave\s+application|leave\s+lena\s+hai|chhutti\s+chahiye|sick\s+leave|casual\s+leave|home\s+leave|fan\s+not\s+working|fan\s+is\s+not\s+working|ac\s+not\s+working|light\s+not\s+working|room\s+cleaning|bathroom\s+cleaning|washroom|water\s+leakage|my\s+requests)\b/i.test(queryLower);
     const isDateOrDayInquiry = /\b(?:today|todays|today\'s|aaj|current\s+date|current\s+day|what\s+date|which\s+day|kal|tomorrow|yesterday|date\s+today|day\s+today|time\s+now|current\s+time|calendar|convocation|founder\'?s?\s*day|event|events|holiday|holidays|chhutti|vacation|exam|exams|mid\s*sem|mid\s*term|end\s*sem|end\s*term)\b/i.test(queryLower) || queryLower.includes('kal') || queryLower.includes('aaj');
-    const isMakerInquiry = /\b(?:maker|who\s+made\s+you|created\s+you|built\s+you|developed\s+you|who\s+are\s+you|kiska\s+project|kisne\s+banaya|banaya\s+kisne|creator|creators|developer|developers|nitin|sanjay|sharma)\b/i.test(queryLower);
+    const isMakerInquiry = /\b(?:maker|who\s+made\s+(?:you|this)|created\s+(?:you|this)|built\s+(?:you|this)|developed\s+(?:you|this)|who\s+are\s+you|who\s+are\s+your\s+creators?|about\s+(?:the\s+)?creators?|kiska\s+project|kisne\s+banaya|banaya\s+kisne|creator|creators|developer|developers|nitin|sanjay|sharma|kishan\s+lal|nathu\s+lal|chomp)\b/i.test(queryLower);
 
     const skipKnowledgeSearch = isGreeting || isGeneralCapability || isStudentIdentity || isConversationalAck || isWorkflowQuery || isDateOrDayInquiry || isMakerInquiry;
 

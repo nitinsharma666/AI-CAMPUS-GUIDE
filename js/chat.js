@@ -1294,7 +1294,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       const isWorkflowQuery = /\b(?:apply\s+for\s+leave|leave\s+application|leave\s+lena\s+hai|chhutti\s+chahiye|sick\s+leave|casual\s+leave|home\s+leave|fan\s+not\s+working|fan\s+is\s+not\s+working|ac\s+not\s+working|light\s+not\s+working|room\s+cleaning|bathroom\s+cleaning|washroom|water\s+leakage|my\s+requests)\b/i.test(qLower);
       const isDateOrDayInquiry = /\b(?:today|todays|today\'s|aaj|current\s+date|current\s+day|what\s+date|which\s+day|kal|tomorrow|yesterday|date\s+today|day\s+today|time\s+now|current\s+time|calendar|convocation|founder\'?s?\s*day|event|events|holiday|holidays|chhutti|vacation|exam|exams|mid\s*sem|mid\s*term|end\s*sem|end\s*term)\b/i.test(qLower) || qLower.includes('kal') || qLower.includes('aaj');
       const isScheduleOrClassInquiry = /\b(?:class|classes|timetable|time\s+table|schedule|period|lecture|lectures|lab|labs)\b/i.test(qLower);
-      const isMakerInquiry = /\b(?:maker|who\s+made\s+you|created\s+you|built\s+you|developed\s+you|who\s+are\s+you|kiska\s+project|kisne\s+banaya|banaya\s+kisne|creator|creators|developer|developers|nitin(?:\s+sharma)?|sanjay(?:\s+sharma)?)\b/i.test(qLower);
+      const isMakerInquiry = /\b(?:maker|who\s+made\s+(?:you|this)|created\s+(?:you|this)|built\s+(?:you|this)|developed\s+(?:you|this)|who\s+are\s+you|who\s+are\s+your\s+creators?|about\s+(?:the\s+)?creators?|kiska\s+project|kisne\s+banaya|banaya\s+kisne|creator|creators|developer|developers|nitin(?:\s+sharma)?|sanjay(?:\s+sharma)?|kishan\s+lal|nathu\s+lal|chomp)\b/i.test(qLower);
 
       // 0ms Local Fast-Path for Verified Faculty (Zero Supabase network delay!)
       let resolvedFacultyLocally = false;
@@ -1308,6 +1308,18 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
           responseImages = [];
           facultyPhotoMissingNote = `\n\n### STRICT FACULTY PHOTO NOTICE:\n- The student is asking about **${activeFaculty.canonical}** (${activeFaculty.designation}, ${activeFaculty.institute}).\n- Official photograph status: **NOT AVAILABLE** on JKLU's public online faculty gallery.\n- Honestly inform the student that ${activeFaculty.canonical}'s photo is not published in the public JKLU faculty directory, and share their verified course/department details instead.\n- STRICT RULE: NEVER attach any other faculty member's photograph, NEVER apologize excessively, and NEVER output JSON or {"card_type":...}.`;
         }
+      } else if (isMakerInquiry && !activeFaculty) {
+        resolvedFacultyLocally = true;
+        responseImages = [{
+          id: 'creators-nitin-sanjay',
+          url: 'assets/creators-nitin-sanjay.jpg',
+          title: 'Nitin Sharma & Sanjay Sharma',
+          caption: 'Nitin Sharma (S/o Mr. Kishan Lal Sharma) & Sanjay Sharma (S/o Mr. Nathu Lal Sharma) — B.Tech CSE (AI), 1st Semester, JKLU | Chomp Village, Jaipur',
+          attribution: 'AI Campus Buddy Creators',
+          source_page: 'https://github.com/nitinsharma666/ai_campus_guide',
+          source_label: 'Project Creators',
+          category: 'creators'
+        }];
       } else if (isUnlistedTeacherVisual) {
         resolvedFacultyLocally = true;
         responseImages = [];
@@ -1432,8 +1444,9 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         complaintNotice = '\n\n### USER FEEDBACK REGARDING UNWANTED IMAGE:\n- The user is reporting an unwanted picture. Acknowledge politely that the interface automated search matched a keyword previously. Clarify accurate context and do NOT claim any picture is displayed.';
       }
 
+      const visualLabel = activeFaculty ? activeFaculty.canonical : (isMakerInquiry ? 'Nitin Sharma & Sanjay Sharma (Creators of AI Campus Buddy)' : (activeTopic || 'this topic'));
       const visualAttachedNote = (responseImages.length > 0)
-        ? `\n\n### VISUAL CARDS ATTACHED:\n- Verified high-resolution official photo card(s) for **${activeFaculty ? activeFaculty.canonical : (activeTopic || 'this topic')}** are ALREADY attached and displayed directly beneath your message bubble!\n- Confidently confirm this in a warm sentence (e.g. "Yeh rahi ${activeFaculty ? activeFaculty.canonical : 'official'} ki photo..." or "Here is ${activeFaculty ? activeFaculty.canonical + "'s" : 'the'} official photograph below!").\n- STRICT BAN: NEVER output JSON, NEVER write {"card_type": ...}, NEVER print image URLs, and NEVER say "I cannot display images"!`
+        ? `\n\n### VISUAL CARDS ATTACHED:\n- Verified high-resolution official photo card(s) for **${visualLabel}** are ALREADY attached and displayed directly beneath your message bubble!\n- Confidently confirm this in a warm sentence (e.g. "Yeh rahi ${activeFaculty ? activeFaculty.canonical : (isMakerInquiry ? 'Nitin Sharma aur Sanjay Sharma' : 'official')} ki photo..." or "Here is ${activeFaculty ? activeFaculty.canonical + "'s" : 'the'} official photograph below!").\n- STRICT BAN: NEVER output JSON, NEVER write {"card_type": ...}, NEVER print image URLs, and NEVER say "I cannot display images"!`
         : '';
 
       const facultyNote = (responseImages.length > 0 && isFacultyInquiry && activeFaculty) 
@@ -1582,11 +1595,15 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
    - State their profile clearly: Name: ${studentName}, Roll No: ${studentRoll}, Section: ${studentSection}, Year: ${studentYear}.
 
 ### Creator & Developer Information:
-- You were created and developed by **Nitin Sharma** and **Sanjay Sharma**.
-- Nitin Sharma is a B.Tech 1st Year student majoring in Computer Science & Artificial Intelligence (CS AI) at JK Lakshmipat University (JKLU), and this is his first major AI project alongside co-creator **Sanjay Sharma**.
-- When anyone asks "who is your maker", "who created you", "who made you", "who built you", "who developed you", "kiska project hai", "aapko kisne banaya", "who is nitin sharma", "who is sanjay sharma", or anything about your developers/creators:
-  - Always warmly, proudly, and clearly give credit to **both Nitin Sharma and Sanjay Sharma** (never leave out Sanjay Sharma!).
-  - Mention Nitin Sharma (B.Tech 1st Year CS AI student at JKLU) together with co-creator Sanjay Sharma as the makers behind AI Campus Buddy.
+- You were created and developed by **Nitin Sharma** (son of **Mr. Kishan Lal Sharma**) and **Sanjay Sharma** (son of **Mr. Nathu Lal Sharma**).
+- Both **Nitin Sharma** and **Sanjay Sharma** are pursuing **B.Tech in CSE (AI)** and are currently in their **1st Semester** at **JK Lakshmipat University (JKLU), Jaipur**.
+- Both belong to **Chomp village, Jaipur** (Rajasthan).
+- When anyone asks "who is your maker", "who created you", "who made you", "who built you", "who developed you", "kiska project hai", "aapko kisne banaya", "who is nitin sharma", "who is sanjay sharma", or anything about your creators/developers:
+  - Always warmly, proudly, and clearly state ALL of these details together:
+    1. **Nitin Sharma** (son of **Mr. Kishan Lal Sharma**) and **Sanjay Sharma** (son of **Mr. Nathu Lal Sharma**)
+    2. Both are **B.Tech CSE (AI), 1st Semester** students at **JK Lakshmipat University (JKLU)**
+    3. Both belong to **Chomp village, Jaipur**
+  - Confirm that their photo is displayed in the card below.
   - Be humble, encouraging, and supportive, matching the user's language (English, Hinglish, or Hindi).
 
 ### Current Real-Time Date & Time Awareness:
