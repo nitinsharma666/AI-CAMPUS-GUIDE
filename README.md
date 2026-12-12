@@ -6,7 +6,7 @@
 [![Backend](https://img.shields.io/badge/Database-Supabase%20PostgreSQL-3ECF8E.svg)](#)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](#)
 
-> **AI Campus Buddy** is an intelligent, emotionally aware AI campus mentor and guide built for freshers and students at **JK Lakshmipat University (JKLU), Jaipur**. Developed by **Nitin Sharma** (B.Tech 1st Year, Computer Science & Artificial Intelligence).
+> **AI Campus Buddy** is an intelligent, emotionally aware AI campus mentor and guide built for freshers and students at **JK Lakshmipat University (JKLU), Jaipur**. Developed by **Nitin Sharma** (B.Tech 1st Year, Computer Science & Artificial Intelligence) and **Sanjay Sharma**.
 
 ---
 
@@ -108,10 +108,10 @@
 
 ## 👨‍💻 Developer & Project Credits
 
-* **Developer**: **Nitin Sharma**
+* **Developers**: **Nitin Sharma** & **Sanjay Sharma**
 * **Program**: B.Tech 1st Year (Computer Science & Artificial Intelligence)
 * **Institution**: JK Lakshmipat University (JKLU), Jaipur
-* **Project**: AI Campus Buddy (First Major AI Project)
+* **Project**: AI Campus Buddy (Joint AI Campus Mentor Project)
 
 ---
 

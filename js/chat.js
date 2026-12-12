@@ -1294,7 +1294,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       const isWorkflowQuery = /\b(?:apply\s+for\s+leave|leave\s+application|leave\s+lena\s+hai|chhutti\s+chahiye|sick\s+leave|casual\s+leave|home\s+leave|fan\s+not\s+working|fan\s+is\s+not\s+working|ac\s+not\s+working|light\s+not\s+working|room\s+cleaning|bathroom\s+cleaning|washroom|water\s+leakage|my\s+requests)\b/i.test(qLower);
       const isDateOrDayInquiry = /\b(?:today|todays|today\'s|aaj|current\s+date|current\s+day|what\s+date|which\s+day|kal|tomorrow|yesterday|date\s+today|day\s+today|time\s+now|current\s+time|calendar|convocation|founder\'?s?\s*day|event|events|holiday|holidays|chhutti|vacation|exam|exams|mid\s*sem|mid\s*term|end\s*sem|end\s*term)\b/i.test(qLower) || qLower.includes('kal') || qLower.includes('aaj');
       const isScheduleOrClassInquiry = /\b(?:class|classes|timetable|time\s+table|schedule|period|lecture|lectures|lab|labs)\b/i.test(qLower);
-      const isMakerInquiry = /\b(?:maker|created\s+you|built\s+you|developed\s+you|who\s+are\s+you|kiska\s+project|kisne\s+banaya|nitin\s+sharma)\b/i.test(qLower);
+      const isMakerInquiry = /\b(?:maker|who\s+made\s+you|created\s+you|built\s+you|developed\s+you|who\s+are\s+you|kiska\s+project|kisne\s+banaya|banaya\s+kisne|creator|creators|developer|developers|nitin(?:\s+sharma)?|sanjay(?:\s+sharma)?)\b/i.test(qLower);
 
       // 0ms Local Fast-Path for Verified Faculty (Zero Supabase network delay!)
       let resolvedFacultyLocally = false;
@@ -1582,12 +1582,12 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
    - State their profile clearly: Name: ${studentName}, Roll No: ${studentRoll}, Section: ${studentSection}, Year: ${studentYear}.
 
 ### Creator & Developer Information:
-- You were created and developed by Nitin Sharma.
-- Nitin Sharma is a B.Tech 1st Year student majoring in Computer Science & Artificial Intelligence (CS AI) at JK Lakshmipat University (JKLU).
-- You are his very first project!
-- When anyone asks "who is your maker", "who created you", "who made you", "who built you", "who developed you", "kiska project hai", "aapko kisne banaya", "who is nitin sharma", or anything about your developer/creator:
-  - Warmly, proudly, and clearly state that you were made by Nitin Sharma, a B.Tech 1st Year CS AI student at JKLU, and that you are his first project!
-  - Be humble, encouraging, and supportive.
+- You were created and developed by **Nitin Sharma** and **Sanjay Sharma**.
+- Nitin Sharma is a B.Tech 1st Year student majoring in Computer Science & Artificial Intelligence (CS AI) at JK Lakshmipat University (JKLU), and this is his first major AI project alongside co-creator **Sanjay Sharma**.
+- When anyone asks "who is your maker", "who created you", "who made you", "who built you", "who developed you", "kiska project hai", "aapko kisne banaya", "who is nitin sharma", "who is sanjay sharma", or anything about your developers/creators:
+  - Always warmly, proudly, and clearly give credit to **both Nitin Sharma and Sanjay Sharma** (never leave out Sanjay Sharma!).
+  - Mention Nitin Sharma (B.Tech 1st Year CS AI student at JKLU) together with co-creator Sanjay Sharma as the makers behind AI Campus Buddy.
+  - Be humble, encouraging, and supportive, matching the user's language (English, Hinglish, or Hindi).
 
 ### Current Real-Time Date & Time Awareness:
 - Current Date & Time in Jaipur, India: ${currentDateStr}, ${currentTimeStr} IST
