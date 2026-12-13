@@ -341,9 +341,9 @@ Deno.serve(async (req: Request) => {
     if (isMakerInquiry && !mentionsNamedFaculty) {
       matchedImages.push({
         id: "creators-nitin-sanjay",
-        url: "assets/creators-nitin-sanjay.jpg",
-        thumbnail_url: "assets/creators-nitin-sanjay.jpg",
-        fallback_url: "https://raw.githubusercontent.com/nitinsharma666/ai_campus_guide/main/assets/creators-nitin-sanjay.jpg",
+        url: "https://mtwlyixmnaaeccifeiee.supabase.co/storage/v1/object/public/campus-images/creators/creators-nitin-sanjay.jpg",
+        thumbnail_url: "https://mtwlyixmnaaeccifeiee.supabase.co/storage/v1/object/public/campus-images/creators/creators-nitin-sanjay.jpg",
+        fallback_url: "assets/creators-nitin-sanjay.jpg",
         title: "Nitin Sharma & Sanjay Sharma",
         caption: "Nitin Sharma (S/o Mr. Kishan Lal Sharma) & Sanjay Sharma (S/o Mr. Nathu Lal Sharma) — B.Tech CSE (AI), 1st Semester, JKLU | Chomp Village, Jaipur",
         attribution: "AI Campus Buddy Creators",

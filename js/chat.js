@@ -1324,9 +1324,9 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         resolvedFacultyLocally = true;
         responseImages = [{
           id: 'creators-nitin-sanjay',
-          url: 'assets/creators-nitin-sanjay.jpg',
-          thumbnail_url: 'assets/creators-nitin-sanjay.jpg',
-          fallback_url: 'https://raw.githubusercontent.com/nitinsharma666/ai_campus_guide/main/assets/creators-nitin-sanjay.jpg',
+          url: 'https://mtwlyixmnaaeccifeiee.supabase.co/storage/v1/object/public/campus-images/creators/creators-nitin-sanjay.jpg',
+          thumbnail_url: 'https://mtwlyixmnaaeccifeiee.supabase.co/storage/v1/object/public/campus-images/creators/creators-nitin-sanjay.jpg',
+          fallback_url: 'assets/creators-nitin-sanjay.jpg',
           title: 'Nitin Sharma & Sanjay Sharma',
           caption: 'Nitin Sharma (S/o Mr. Kishan Lal Sharma) & Sanjay Sharma (S/o Mr. Nathu Lal Sharma) — B.Tech CSE (AI), 1st Semester, JKLU | Chomp Village, Jaipur',
           attribution: 'AI Campus Buddy Creators',
@@ -1742,10 +1742,10 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
           if (this.abortController.signal.aborted) attemptCtrl.abort();
           else this.abortController.signal.addEventListener('abort', onUserAbort, { once: true });
         }
-        // Fast 3500ms first-byte safeguard so a stalled key fails over immediately without lag
+        // 5500ms first-byte safeguard so mobile 4G networks don't prematurely abort while stalled keys still fail over cleanly
         const connectTimeout = setTimeout(() => {
           if (!hasReceivedFirstToken) attemptCtrl.abort();
-        }, 3500);
+        }, 5500);
 
         const sseUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse&key=${apiKey}`;
         try {
@@ -2077,7 +2077,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
             class="chat-image-thumb" 
             src="${this.escapeHtml(primaryUrl)}" 
             alt="${this.escapeHtml(img.title || 'JKLU Campus Image')}"
-            loading="lazy"
+            decoding="async"
           />
           <button class="chat-image-dismiss-btn" title="Dismiss this image" aria-label="Dismiss this image">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="12" height="12">
@@ -2138,6 +2138,9 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       // Gracefully handle image loading failure with fallback_url retry
       const imgEl = card.querySelector('.chat-image-thumb');
       if (imgEl) {
+        imgEl.onload = () => {
+          this.scrollToBottom();
+        };
         imgEl.onerror = () => {
           if (img.fallback_url && imgEl.src !== img.fallback_url) {
             imgEl.src = img.fallback_url;
