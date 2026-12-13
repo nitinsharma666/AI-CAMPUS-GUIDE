@@ -258,7 +258,7 @@ Deno.serve(async (req: Request) => {
               });
             }
             verifiedKnowledgeBlock = "\n\n### Verified Knowledge from Official JKLU Website (https://jklu.edu.in/):\n" +
-              records.map((r: any) => `**Source Page: [${r.title}](${r.source_url})**\n${r.content.trim()}`).join("\n\n---\n\n");
+              records.map((r: any) => `**Source Page: [${r.title}](${r.source_url})**\n${(r.content || "").replace(/Lorem ipsum dolor sit amet[^.\n]*\.?/gi, "").trim()}`).join("\n\n---\n\n");
           }
         }
       } catch (kbErr) {
@@ -337,8 +337,25 @@ Deno.serve(async (req: Request) => {
                            queryLower.includes("bedroom") ||
                            queryLower.includes("salary");
 
-    // Only search images if user explicitly wants visuals or specifically inquires about a named faculty member / faculty photos
-    const shouldSearchImages = !isPrivateQuery && !isImageComplaintOrMeta && (isExplicitVisualRequest || isSpecificFacultyInquiry || asksFacultyDirectory);
+    // If user asks about the creators (Nitin Sharma & Sanjay Sharma), always return their dedicated photo and never match Dr. Nitin Vishwakarma or random campus images
+    if (isMakerInquiry && !mentionsNamedFaculty) {
+      matchedImages.push({
+        id: "creators-nitin-sanjay",
+        url: "assets/creators-nitin-sanjay.jpg",
+        thumbnail_url: "assets/creators-nitin-sanjay.jpg",
+        fallback_url: "https://raw.githubusercontent.com/nitinsharma666/ai_campus_guide/main/assets/creators-nitin-sanjay.jpg",
+        title: "Nitin Sharma & Sanjay Sharma",
+        caption: "Nitin Sharma (S/o Mr. Kishan Lal Sharma) & Sanjay Sharma (S/o Mr. Nathu Lal Sharma) — B.Tech CSE (AI), 1st Semester, JKLU | Chomp Village, Jaipur",
+        attribution: "AI Campus Buddy Creators",
+        source_page: "https://github.com/nitinsharma666/ai_campus_guide",
+        source_label: "Project Creators",
+        is_illustrative: false,
+        is_verified: true
+      });
+    }
+
+    // Only search images if user explicitly wants visuals or specifically inquires about a named faculty member / faculty photos (skip when creator image already matched)
+    const shouldSearchImages = !(isMakerInquiry && !mentionsNamedFaculty) && !isPrivateQuery && !isImageComplaintOrMeta && (isExplicitVisualRequest || isSpecificFacultyInquiry || asksFacultyDirectory);
 
     const isVisualInquiry = isExplicitVisualRequest;
 

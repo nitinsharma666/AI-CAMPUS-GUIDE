@@ -2682,15 +2682,6 @@ input:checked + .slider:before {
     font-size: 12.5px;
   }
 
-  .chat-images-container {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-
-  .chat-image-card {
-    max-width: 100%;
-  }
-
   .chat-composer-container {
     padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
   }
@@ -3650,6 +3641,15 @@ input:checked + .slider:before {
 
   .student-pill-meta {
     display: none;
+  }
+
+  .chat-images-container {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .chat-image-card {
+    max-width: 100%;
   }
 
   .image-lightbox-modal {

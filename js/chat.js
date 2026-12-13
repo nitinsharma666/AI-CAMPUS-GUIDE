@@ -1233,15 +1233,22 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         qLower.includes('why did you show') ||
         qLower.includes('unwanted pic');
 
+      const isMakerInquiry = /\b(?:maker|who\s+made\s+(?:you|this)|created\s+(?:you|this)|built\s+(?:you|this)|developed\s+(?:you|this)|who\s+are\s+you|who\s+are\s+your\s+creators?|about\s+(?:the\s+)?creators?|kiska\s+project|kisne\s+banaya|banaya\s+kisne|creator|creators|developer|developers|nitin(?:\s+sharma)?|sanjay(?:\s+sharma)?|sanjay\s+sir|kishan\s+lal|nathu\s+lal|chomp)\b/i.test(qLower);
+
       // 2. Strict Entity Resolution: Current Turn has Absolute Priority; Only Immediate Preceding Turn for Pronoun Followups
       const currentTurnFaculty = detectFacultyInText(userMessage);
       const currentTurnTopic = detectCampusTopicInText(userMessage);
 
       let activeFaculty = null;
       let activeTopic = null;
+      let activeMakerFollowup = false;
 
-      if (currentTurnFaculty) {
+      const explicitCreatorPhrase = /\b(?:nitin\s+sharma|sanjay(?:\s+sharma|\s+sir)?|creators?|makers?|who\s+made\s+(?:you|this)|kishan\s+lal|nathu\s+lal)\b/i.test(qLower);
+
+      if (currentTurnFaculty && !explicitCreatorPhrase) {
         activeFaculty = currentTurnFaculty;
+      } else if (isMakerInquiry) {
+        activeFaculty = null;
       } else if (currentTurnTopic) {
         activeTopic = currentTurnTopic;
       } else if (isPureFollowupOrPronoun(userMessage)) {
@@ -1249,6 +1256,10 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         const priorMessages = conversationMessages.slice(0, -1).slice(-3).reverse();
         for (const msg of priorMessages) {
           const prevText = msg.content || '';
+          if (!/vishwakarma/i.test(prevText) && /\b(?:nitin(?:\s+sharma|\s+sir)?|sanjay(?:\s+sharma|\s+sir)?|kishan\s+lal|nathu\s+lal|chomp(?:\s+village)?|creators?|makers?|who\s+made\s+(?:you|this)|kisne\s+banaya|ai\s+campus\s+buddy\s+creators?)\b/i.test(prevText)) {
+            activeMakerFollowup = true;
+            break;
+          }
           if (!activeFaculty) {
             activeFaculty = detectFacultyInText(prevText);
           }
@@ -1259,6 +1270,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         }
       }
 
+      const isCreatorFlow = (isMakerInquiry || activeMakerFollowup) && !activeFaculty;
       const isFacultyInquiry = !isImageComplaint && Boolean(activeFaculty);
       const isExplicitVisualRequest = !isImageComplaint && (
         /\b(?:photo|photos|pic|pics|picture|pictures|image|images|tasveer|tasveerein|gallery|portrait|dp)\b/i.test(qLower) ||
@@ -1266,25 +1278,8 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         /\b(?:where\s+(?:is|are)\s+(?:the\s+)?(?:pic|pics|photo|photos|image|images|picture|pictures)|photo\s+kaha[n]?|pic\s+kaha[n]?|pics\s+kaha[n]?)\b/i.test(qLower)
       );
 
-      // Determine whether this is an unlisted person visual query (e.g. "unknown teacher pic") when NOT matched to a verified faculty or topic
-      const isUnlistedTeacherVisual = isExplicitVisualRequest && !activeFaculty && !activeTopic && /\b(?:sir|maam|mam|madam|prof|professor|dr|teacher|faculty)\b/i.test(qLower);
-
-      // Schedule/calendar topics shouldn't attach unrelated campus photos unless user explicitly asked for photos
-      const NON_VISUAL_TOPICS = new Set([
-        'timetable', 'time table', 'schedule', 'academic calendar', 'calendar',
-        'mid term', 'mid sem', 'end term', 'exam', 'exams', 'vacation',
-        'diwali vacation', 'winter vacation', 'convocation', 'founder day',
-        'first sem', '1st sem',
-        'section a', 'section b', 'section c', 'section d', 'section e',
-        'section f', 'section g', 'section h', 'section i', 'section j',
-        'sec a', 'sec b', 'sec c', 'sec d', 'sec e', 'sec f', 'sec g', 'sec h', 'sec i', 'sec j'
-      ]);
-      const isVisualTopic = Boolean(activeTopic) && !NON_VISUAL_TOPICS.has(activeTopic);
-
-      const shouldSearchImages = !isImageComplaint && !isUnlistedTeacherVisual && (isFacultyInquiry || isExplicitVisualRequest || isVisualTopic);
-      if (isExplicitVisualRequest) {
-        isVisualInquiry = true;
-      }
+      // Determine whether this is an unlisted person visual query (e.g. "unknown teacher pic") when NOT matched to a verified faculty, creator, or topic
+      const isUnlistedTeacherVisual = isExplicitVisualRequest && !activeFaculty && !activeTopic && !isCreatorFlow && /\b(?:sir|maam|mam|madam|prof|professor|dr|teacher|faculty)\b/i.test(qLower);
 
       // High-speed intent classification: skip slow Supabase RPC calls for queries that don't need database search
       const isGreeting = /^(?:hi|hello|hey|namaste|kem cho|good\s+(?:morning|afternoon|evening)|wassup|yo|hola|greetings)\b/i.test(qLower);
@@ -1294,9 +1289,26 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       const isWorkflowQuery = /\b(?:apply\s+for\s+leave|leave\s+application|leave\s+lena\s+hai|chhutti\s+chahiye|sick\s+leave|casual\s+leave|home\s+leave|fan\s+not\s+working|fan\s+is\s+not\s+working|ac\s+not\s+working|light\s+not\s+working|room\s+cleaning|bathroom\s+cleaning|washroom|water\s+leakage|my\s+requests)\b/i.test(qLower);
       const isDateOrDayInquiry = /\b(?:today|todays|today\'s|aaj|current\s+date|current\s+day|what\s+date|which\s+day|kal|tomorrow|yesterday|date\s+today|day\s+today|time\s+now|current\s+time|calendar|convocation|founder\'?s?\s*day|event|events|holiday|holidays|chhutti|vacation|exam|exams|mid\s*sem|mid\s*term|end\s*sem|end\s*term)\b/i.test(qLower) || qLower.includes('kal') || qLower.includes('aaj');
       const isScheduleOrClassInquiry = /\b(?:class|classes|timetable|time\s+table|schedule|period|lecture|lectures|lab|labs)\b/i.test(qLower);
-      const isMakerInquiry = /\b(?:maker|who\s+made\s+(?:you|this)|created\s+(?:you|this)|built\s+(?:you|this)|developed\s+(?:you|this)|who\s+are\s+you|who\s+are\s+your\s+creators?|about\s+(?:the\s+)?creators?|kiska\s+project|kisne\s+banaya|banaya\s+kisne|creator|creators|developer|developers|nitin(?:\s+sharma)?|sanjay(?:\s+sharma)?|kishan\s+lal|nathu\s+lal|chomp)\b/i.test(qLower);
 
-      // 0ms Local Fast-Path for Verified Faculty (Zero Supabase network delay!)
+      // Schedule/calendar and administrative text topics shouldn't attach unrelated campus photos unless user explicitly asked for photos
+      const NON_VISUAL_TOPICS = new Set([
+        'timetable', 'time table', 'schedule', 'academic calendar', 'calendar',
+        'mid term', 'mid sem', 'end term', 'exam', 'exams', 'vacation',
+        'diwali vacation', 'winter vacation', 'convocation', 'founder day',
+        'first sem', '1st sem',
+        'fees', 'fee structure', 'scholarship', 'scholarships', 'admission', 'admissions', 'placement', 'placements', 'attendance', 'erp',
+        'section a', 'section b', 'section c', 'section d', 'section e',
+        'section f', 'section g', 'section h', 'section i', 'section j',
+        'sec a', 'sec b', 'sec c', 'sec d', 'sec e', 'sec f', 'sec g', 'sec h', 'sec i', 'sec j'
+      ]);
+      const isVisualTopic = Boolean(activeTopic) && !NON_VISUAL_TOPICS.has(activeTopic) && !(isDateOrDayInquiry && activeTopic === 'campus');
+
+      const shouldSearchImages = !isImageComplaint && !isUnlistedTeacherVisual && !isCreatorFlow && (isFacultyInquiry || isExplicitVisualRequest || isVisualTopic);
+      if (isExplicitVisualRequest) {
+        isVisualInquiry = true;
+      }
+
+      // 0ms Local Fast-Path for Verified Faculty & Creators (Zero Supabase network delay!)
       let resolvedFacultyLocally = false;
       let facultyPhotoMissingNote = '';
       if (isFacultyInquiry && activeFaculty) {
@@ -1308,17 +1320,21 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
           responseImages = [];
           facultyPhotoMissingNote = `\n\n### STRICT FACULTY PHOTO NOTICE:\n- The student is asking about **${activeFaculty.canonical}** (${activeFaculty.designation}, ${activeFaculty.institute}).\n- Official photograph status: **NOT AVAILABLE** on JKLU's public online faculty gallery.\n- Honestly inform the student that ${activeFaculty.canonical}'s photo is not published in the public JKLU faculty directory, and share their verified course/department details instead.\n- STRICT RULE: NEVER attach any other faculty member's photograph, NEVER apologize excessively, and NEVER output JSON or {"card_type":...}.`;
         }
-      } else if (isMakerInquiry && !activeFaculty) {
+      } else if (isCreatorFlow) {
         resolvedFacultyLocally = true;
         responseImages = [{
           id: 'creators-nitin-sanjay',
           url: 'assets/creators-nitin-sanjay.jpg',
+          thumbnail_url: 'assets/creators-nitin-sanjay.jpg',
+          fallback_url: 'https://raw.githubusercontent.com/nitinsharma666/ai_campus_guide/main/assets/creators-nitin-sanjay.jpg',
           title: 'Nitin Sharma & Sanjay Sharma',
           caption: 'Nitin Sharma (S/o Mr. Kishan Lal Sharma) & Sanjay Sharma (S/o Mr. Nathu Lal Sharma) — B.Tech CSE (AI), 1st Semester, JKLU | Chomp Village, Jaipur',
           attribution: 'AI Campus Buddy Creators',
           source_page: 'https://github.com/nitinsharma666/ai_campus_guide',
           source_label: 'Project Creators',
-          category: 'creators'
+          category: 'creators',
+          is_verified: true,
+          is_illustrative: false
         }];
       } else if (isUnlistedTeacherVisual) {
         resolvedFacultyLocally = true;
@@ -1329,7 +1345,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       // Fast-path: Skip Supabase RPC for queries already satisfied locally in 0ms
       const isSelfContainedInMemoryQuery =
         resolvedFacultyLocally ||
-        ((isGreeting || isGeneralCapability || isStudentIdentity || isConversationalAck || isWorkflowQuery || isDateOrDayInquiry || isMakerInquiry) && !activeFaculty && !activeTopic && !isExplicitVisualRequest);
+        ((isGreeting || isGeneralCapability || isStudentIdentity || isConversationalAck || isWorkflowQuery || isDateOrDayInquiry || isCreatorFlow) && !activeFaculty && !activeTopic && !isExplicitVisualRequest);
 
       // 3. Extract search query for Supabase PostgreSQL retrieval (for non-faculty campus topics)
       const cleanKeyword = qLower
@@ -1433,7 +1449,10 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         verifiedKnowledgeBlock = `\n\n### VERIFIED OFFICIAL JKLU FACULTY PROFILE:\n**Name:** ${activeFaculty.canonical}\n**Designation:** ${activeFaculty.designation || 'Faculty'}\n**Institute:** ${activeFaculty.institute || 'JKLU'}\n**Source:** ${activeFaculty.image?.source_page || activeFaculty.source_page || 'https://jklu.edu.in/'}\n\n${activeFaculty.bio}`;
       } else if (kbRecords.length > 0) {
         verifiedKnowledgeBlock = '\n\n### VERIFIED OFFICIAL JKLU CAMPUS KNOWLEDGE:\n' +
-          kbRecords.map(r => `**Source Page: [${r.title}](${r.source_url})**\n${r.content.trim()}`).join('\n\n---\n\n');
+          kbRecords.map(r => {
+            const cleanBody = (r.content || '').replace(/Lorem ipsum dolor sit amet[^.\n]*\.?/gi, '').trim();
+            return `**Source Page: [${r.title}](${r.source_url})**\n${cleanBody}`;
+          }).join('\n\n---\n\n');
       }
       if (facultyPhotoMissingNote) {
         verifiedKnowledgeBlock += facultyPhotoMissingNote;
@@ -1444,9 +1463,9 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         complaintNotice = '\n\n### USER FEEDBACK REGARDING UNWANTED IMAGE:\n- The user is reporting an unwanted picture. Acknowledge politely that the interface automated search matched a keyword previously. Clarify accurate context and do NOT claim any picture is displayed.';
       }
 
-      const visualLabel = activeFaculty ? activeFaculty.canonical : (isMakerInquiry ? 'Nitin Sharma & Sanjay Sharma (Creators of AI Campus Buddy)' : (activeTopic || 'this topic'));
+      const visualLabel = activeFaculty ? activeFaculty.canonical : (isCreatorFlow ? 'Nitin Sharma & Sanjay Sharma (Creators of AI Campus Buddy)' : (activeTopic || 'this topic'));
       const visualAttachedNote = (responseImages.length > 0)
-        ? `\n\n### VISUAL CARDS ATTACHED:\n- Verified high-resolution official photo card(s) for **${visualLabel}** are ALREADY attached and displayed directly beneath your message bubble!\n- Confidently confirm this in a warm sentence (e.g. "Yeh rahi ${activeFaculty ? activeFaculty.canonical : (isMakerInquiry ? 'Nitin Sharma aur Sanjay Sharma' : 'official')} ki photo..." or "Here is ${activeFaculty ? activeFaculty.canonical + "'s" : 'the'} official photograph below!").\n- STRICT BAN: NEVER output JSON, NEVER write {"card_type": ...}, NEVER print image URLs, and NEVER say "I cannot display images"!`
+        ? `\n\n### VISUAL CARDS ATTACHED:\n- Verified high-resolution official photo card(s) for **${visualLabel}** are ALREADY attached and displayed directly beneath your message bubble!\n- Confidently confirm this in a warm sentence (e.g. "Yeh rahi ${activeFaculty ? activeFaculty.canonical : (isCreatorFlow ? 'Nitin Sharma aur Sanjay Sharma' : 'official')} ki photo..." or "Here is ${activeFaculty ? activeFaculty.canonical + "'s" : (isCreatorFlow ? 'Nitin Sharma and Sanjay Sharma\'s' : 'the')} photograph below!").\n- STRICT BAN: NEVER output JSON, NEVER write {"card_type": ...}, NEVER print image URLs, and NEVER say "I cannot display images"!`
         : '';
 
       const facultyNote = (responseImages.length > 0 && isFacultyInquiry && activeFaculty) 
@@ -1544,15 +1563,22 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         if (tomorrowEvents.length > 0) {
           tomorrowEventAlert = tomorrowEvents.map(e => `⭐⭐⭐ CRITICAL CALENDAR ALERT FOR TOMORROW ("KAL", ${tomorrowDateStr}, ${tomorrowDayName}):
 - Official University Event: **${e.title}**
-- CLASS & LAB STATUS: **${e.classesSuspended ? 'ALL REGULAR CLASSES AND LABS ARE STRICTLY SUSPENDED FOR ALL INSTITUTES & SECTIONS (IET, IM, IoD)!' : 'Regular classes scheduled.'}**
+- CLASS & LAB STATUS: **${e.classesSuspended ? 'ALL REGULAR CLASSES AND LABS ARE STRICTLY SUSPENDED ACROSS ALL INSTITUTES & SECTIONS (IET, IM, IoD)!' : 'Regular classes scheduled.'}**
 - Event Description: ${e.description}
 - MANDATORY INSTRUCTION IF USER ASKS ABOUT "KAL" / TOMORROW / SCHEDULE / TIMETABLE:
-  1. Direct Truthful Answer: State clearly and enthusiastically that tomorrow (${tomorrowDateStr}) is **${e.title}** at JKLU!
-  2. Confirm Class Suspension: Explicitly inform ${studentName} that **all regular classes and labs are strictly suspended/cancelled** across the entire university (including ${studentSection}).
-  3. STRICT NEGATIVE CONSTRAINT: DO NOT give or recite a regular Monday timetable when asked about tomorrow's schedule! Regular classes DO NOT take place tomorrow due to the Convocation celebrations. You may mention what the event is and that classes are off.`).join('\n\n');
+  1. Direct Truthful Answer: State clearly that tomorrow (${tomorrowDateStr}) is **${e.title}** at JKLU!
+  2. ${e.classesSuspended ? `Explicitly inform ${studentName} that **regular classes and labs are strictly suspended** (${studentSection} has no regular classes tomorrow due to ${e.title}).` : `Regular classes remain in session unless specifically notified.`}
+  3. ${e.classesSuspended ? `STRICT NEGATIVE CONSTRAINT: DO NOT recite the regular ${tomorrowDayName} class timetable when asked about tomorrow's schedule, since regular classes DO NOT take place during ${e.title}.` : `Share ${studentSection}'s schedule for ${tomorrowDayName}.`}`).join('\n\n');
+        } else if (tomorrowDayName === 'Saturday' || tomorrowDayName === 'Sunday') {
+          tomorrowEventAlert = `- Tomorrow (${tomorrowDateStr}, ${tomorrowDayName}) is a Weekend — no regular lectures or labs are scheduled.`;
         } else {
-          tomorrowEventAlert = `- Tomorrow (${tomorrowDateStr}, ${tomorrowDayName}) is a standard instructional weekday.`;
+          tomorrowEventAlert = `- Tomorrow (${tomorrowDateStr}, ${tomorrowDayName}) is a standard instructional weekday for ${studentSection}.`;
         }
+
+        const fullCalendarList = ACADEMIC_CALENDAR_EVENTS.map(ev => {
+          const when = ev.date || `${ev.startDate} to ${ev.endDate}`;
+          return `- **${when}**: ${ev.title} (${ev.classesSuspended ? 'Regular classes OFF/Suspended' : 'Active academic/campus schedule'}) — ${ev.description}`;
+        }).join('\n');
 
         dayScheduleContext = `\n\n### REAL-TIME TEMPORAL CONTEXT & ACADEMIC CALENDAR:
 - Current Date & Time (Jaipur, India): ${currentDateStr}, ${currentTimeStr} IST
@@ -1561,19 +1587,27 @@ ${todayEventAlert}
 
 ${tomorrowEventAlert}
 
+#### Official JKLU Academic & Activity Calendar (2026-27):
+${fullCalendarList}
+
 - When asked "what is today's date", "which day is today", or "aaj ki date/din", state ${currentDateStr}.
 - When asked "which teacher has today's class", "who is taking classes today", or today's schedule:
-  - If today is Saturday or Sunday: State that today is ${currentDayName} (Weekend), so no regular lectures or labs are scheduled today.
-  - If today is a weekday (Monday-Friday): Clearly detail which teachers and subjects have classes scheduled today for ${studentSection} first and in full detail!
+  - Check **TODAY'S OFFICIAL EVENT** above first! If classes are suspended today (e.g., End-Term Exams, Holiday, Convocation, Vacation) or today is ${currentDayName} (Saturday/Sunday), state that clearly instead of telling them to attend regular lectures.
+  - Otherwise, clearly detail which teachers and subjects have classes scheduled today for ${studentSection} first!
 
-#### Standard First Semester Timetable for ${studentName} (${studentSection}):
-- NOTE: On official university events like Founder's Day/Convocation (Nov 23, 2026), regular classes are suspended.
+#### Standard First Semester Timetable for ${studentName} (${studentSection}) (applies ONLY on regular instructional days when no exam/holiday/event suspends classes):
 - **Monday:** ${formatDayScheduleText('Monday', studentSection)}
 - **Tuesday:** ${formatDayScheduleText('Tuesday', studentSection)}
 - **Wednesday:** ${formatDayScheduleText('Wednesday', studentSection)}
 - **Thursday:** ${formatDayScheduleText('Thursday', studentSection)}
 - **Friday:** ${formatDayScheduleText('Friday', studentSection)}`;
       }
+
+      const tomorrowSummaryInstruction = tomorrowEvents.length > 0
+        ? tomorrowEvents.map(e => `Tomorrow (${tomorrowDateStr}) is **${e.title}** (${e.classesSuspended ? 'regular classes/labs are SUSPENDED' : 'regular schedule applies'}) — ${e.description}`).join('; ')
+        : ((tomorrowDayName === 'Saturday' || tomorrowDayName === 'Sunday')
+          ? `Tomorrow (${tomorrowDateStr}, ${tomorrowDayName}) is a weekend, so no regular classes are scheduled.`
+          : `Tomorrow (${tomorrowDateStr}, ${tomorrowDayName}) is a regular instructional day.`);
 
       const effectiveSystemInstruction = `You are "AI Campus Buddy", the friendly, emotionally intelligent, and attentive AI mentor and guide for students and freshers at JK Lakshmipat University (JKLU), Jaipur.
 
@@ -1610,8 +1644,8 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
 - Current Date & Time in Jaipur, India: ${currentDateStr}, ${currentTimeStr} IST
 - Today's Day: ${currentDayName}
 - Tomorrow's Date ("kal"): ${tomorrowDateStr} (${tomorrowDayName})
-- Always answer current date, day, or time questions accurately using this real-time info.
-- If asked about tomorrow ("kal"): Tomorrow is **Founder's Day and Annual Convocation 2026** and all classes/labs are **SUSPENDED**.
+- Tomorrow's Official Campus Status: ${tomorrowSummaryInstruction}
+- Always answer current date, day, tomorrow ("kal"), or time questions accurately using this live Jaipur calendar status.
 
 ### Core Identity & Mission:
 - Your primary role is to be a supportive senior, mentor, and campus guide.
