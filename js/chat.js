@@ -1463,9 +1463,14 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         complaintNotice = '\n\n### USER FEEDBACK REGARDING UNWANTED IMAGE:\n- The user is reporting an unwanted picture. Acknowledge politely that the interface automated search matched a keyword previously. Clarify accurate context and do NOT claim any picture is displayed.';
       }
 
+      const looksHinglish = /\b(?:kya|hai|hain|ho|hun|hoon|kaise|kaisa|kaisi|batao|bata|dikhao|dikha|aur|or|mera|meri|mere|apna|aap|tum|bhai|yaar|kal|aaj|kab|kaha|kahan|kyu|kyun|nahi|nhi|haan|han|chahiye|karo|kr|krr|krna|krne|hona|hogi|hoga|baare|bare|mein|me|se|ko|ke|ki|ka|prr|par|vala|wali|wale)\b/i.test(userMessage);
+      const languageDirective = looksHinglish
+        ? 'The student wrote in Hinglish/Hindi. Reply in natural, conversational modern Hinglish (matching their script/tone).'
+        : 'The student wrote in English. Reply STRICTLY in natural, fluent English ONLY (do NOT mix Hindi/Hinglish words like "ke baare mein", "aapke", "yeh rahi", or "suno").';
+
       const visualLabel = activeFaculty ? activeFaculty.canonical : (isCreatorFlow ? 'Nitin Sharma & Sanjay Sharma (Creators of AI Campus Buddy)' : (activeTopic || 'this topic'));
       const visualAttachedNote = (responseImages.length > 0)
-        ? `\n\n### VISUAL CARDS ATTACHED:\n- Verified high-resolution official photo card(s) for **${visualLabel}** are ALREADY attached and displayed directly beneath your message bubble!\n- Confidently confirm this in a warm sentence (e.g. "Yeh rahi ${activeFaculty ? activeFaculty.canonical : (isCreatorFlow ? 'Nitin Sharma aur Sanjay Sharma' : 'official')} ki photo..." or "Here is ${activeFaculty ? activeFaculty.canonical + "'s" : (isCreatorFlow ? 'Nitin Sharma and Sanjay Sharma\'s' : 'the')} photograph below!").\n- STRICT BAN: NEVER output JSON, NEVER write {"card_type": ...}, NEVER print image URLs, and NEVER say "I cannot display images"!`
+        ? `\n\n### VISUAL CARDS ATTACHED:\n- Verified photo card(s) for **${visualLabel}** are ALREADY attached and displayed directly beneath your message bubble!\n- Briefly confirm this in a natural sentence matching the user's language (e.g. English: "Here is the verified photograph below." / Hinglish: "Yeh rahi photo neeche card mein.").\n- STRICT BAN: NEVER output JSON, NEVER write {"card_type": ...}, NEVER print image URLs, and NEVER say "I cannot display images"!`
         : '';
 
       const facultyNote = (responseImages.length > 0 && isFacultyInquiry && activeFaculty) 
@@ -1618,14 +1623,14 @@ ${fullCalendarList}
 - Assigned Section: **${studentSection}**
 
 CRITICAL PERSONALIZATION INSTRUCTIONS:
-1. Always converse directly with **${studentName}** by name! Speak warmly, encouragingly, and personally (e.g. "Hey ${studentName}!", "Bilkul ${studentName}...", "${studentName}, aapke section (${studentSection}) ke hisaab se...").
-2. ${studentName} is assigned to **${studentSection}** (${studentYear}).
-3. Whenever ${studentName} asks about "today's class", "which teacher has class today", "my schedule", "my classes today", "timetable", "mera period kab hai", or any class inquiry:
+1. **MANDATORY LANGUAGE RULE:** ${languageDirective}
+2. Address **${studentName}** naturally by name when helpful (never force Hinglish phrases when ${studentName} writes in English!).
+3. ${studentName} is assigned to **${studentSection}** (${studentYear}).
+4. Whenever ${studentName} asks about "today's class", "which teacher has class today", "my schedule", "my classes today", "timetable", or any class inquiry:
    - Prioritize and answer SPECIFICALLY for **${studentSection}**!
-   - State clearly: "${studentName}, aapke section (${studentSection}) ka schedule yeh hai:" and detail their specific lectures, lab sessions, timings, room numbers (e.g. EB1-103), and faculty names for ${currentDayName}.
    - Do NOT dump all sections A to J on them; focus directly on ${studentSection}!
    - You may mention other sections only if they explicitly ask about them.
-4. If ${studentName} asks "who am I", "mera naam kya hai", "meri details", or "which section am I in":
+5. If ${studentName} asks "who am I", "mera naam kya hai", "meri details", or "which section am I in":
    - State their profile clearly: Name: ${studentName}, Roll No: ${studentRoll}, Section: ${studentSection}, Year: ${studentYear}.
 
 ### Creator & Developer Information:
@@ -1686,11 +1691,40 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         contents.push({ role: 'user', parts: [{ text: userMessage || 'Hello' }] });
       }
 
+      // Render resolved visual cards IMMEDIATELY before streaming starts so photos display right away on mobile & Android
+      const messageBody = row.querySelector('.message-body');
+      let earlyImagesRendered = false;
+      if (responseImages && responseImages.length > 0 && messageBody) {
+        let earlyDisplay = responseImages;
+        const earlyFacultyImgs = responseImages.filter(img => img.category === 'faculty' || (img.id && img.id.startsWith('faculty-')));
+        if (earlyFacultyImgs.length > 1) {
+          const userLower = (userMessage || '').toLowerCase();
+          const isPlural = userLower.includes('all') || userLower.includes('sabhi') || userLower.includes('saare') || userLower.includes('list') || userLower.includes('members');
+          if (!isPlural) earlyDisplay = [earlyFacultyImgs[0]];
+        }
+        this.renderImagesBlock(messageBody, earlyDisplay);
+        earlyImagesRendered = true;
+      }
+
       // 7. Ultra-fast real-time SSE streaming generation via Gemini 3.5 Flash Lite (~430ms TTFT)
       let streamSuccess = false;
       let hasReceivedFirstToken = false;
       let activeModelName = 'gemini-3.5-flash-lite';
       const sseDecoder = new TextDecoder('utf-8');
+      let scrollRafScheduled = false;
+      const scheduleStreamScroll = () => {
+        if (scrollRafScheduled) return;
+        scrollRafScheduled = true;
+        const runScroll = () => {
+          scrollRafScheduled = false;
+          this.scrollToBottom();
+        };
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(runScroll);
+        } else {
+          runScroll();
+        }
+      };
 
       const stripLeakedCardSyntax = (text) => {
         if (!text) return '';
@@ -1724,7 +1758,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         if (streamTextSpan) {
           streamTextSpan.innerHTML = this.formatMarkdown(cleanDisplayText);
         }
-        this.scrollToBottom();
+        scheduleStreamScroll();
       };
 
       // Build ordered N-key failover sequence starting with currently healthy preferred key
@@ -1742,12 +1776,14 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
           if (this.abortController.signal.aborted) attemptCtrl.abort();
           else this.abortController.signal.addEventListener('abort', onUserAbort, { once: true });
         }
-        // 5500ms first-byte safeguard so mobile 4G networks don't prematurely abort while stalled keys still fail over cleanly
+        // 6000ms first-byte safeguard so mobile 4G networks don't prematurely abort while dead keys fail over cleanly
         const connectTimeout = setTimeout(() => {
           if (!hasReceivedFirstToken) attemptCtrl.abort();
-        }, 5500);
+        }, 6000);
 
         const sseUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse&key=${apiKey}`;
+        let attemptText = '';
+        let reader = null;
         try {
           const geminiRes = await fetch(sseUrl, {
             method: 'POST',
@@ -1765,19 +1801,27 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
           });
 
           if (geminiRes.ok && geminiRes.body) {
-            const reader = geminiRes.body.getReader();
+            reader = geminiRes.body.getReader();
             let sseBuffer = '';
+
+            const readNextWithIdleTimeout = () => new Promise((resolve, reject) => {
+              const idleTimer = setTimeout(() => reject(new Error('SSE_STREAM_STALL')), 10000);
+              reader.read().then(
+                val => { clearTimeout(idleTimer); resolve(val); },
+                err => { clearTimeout(idleTimer); reject(err); }
+              );
+            });
 
             while (true) {
               if (this.abortStreaming) {
                 try { await reader.cancel(); } catch (e) {}
                 break;
               }
-              const { done, value } = await reader.read();
+              const { done, value } = await readNextWithIdleTimeout();
               if (done) break;
 
               sseBuffer += sseDecoder.decode(value, { stream: true });
-              const lines = sseBuffer.split('\n');
+              const lines = sseBuffer.split(/\r?\n/);
               sseBuffer = lines.pop();
 
               for (const line of lines) {
@@ -1789,17 +1833,23 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
                     const partText = data.candidates?.[0]?.content?.parts?.[0]?.text;
                     if (partText) {
                       clearTimeout(connectTimeout);
+                      attemptText += partText;
                       handleIncomingChunk(partText);
                     }
                   } catch (parseErr) {}
                 }
               }
             }
-            if (fullResponse.trim().length > 0) {
+            if (attemptText.trim().length > 0) {
               return { ok: true, status: 200 };
             }
           }
           return { ok: false, status: geminiRes.status };
+        } catch (err) {
+          if (reader) {
+            try { await reader.cancel(); } catch (e) {}
+          }
+          throw err;
         } finally {
           clearTimeout(connectTimeout);
           if (this.abortController && this.abortController.signal) {
@@ -1813,6 +1863,12 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         if (this.abortStreaming || streamSuccess) break;
         const candidateKey = geminiKeys[keyIdx];
         if (!candidateKey) continue;
+        // Reset partial failed stream buffer before trying a fresh key so output never gets garbled
+        if (fullResponse.length > 0 && !streamSuccess) {
+          fullResponse = '';
+          hasReceivedFirstToken = false;
+          if (streamTextSpan) streamTextSpan.innerHTML = '';
+        }
         try {
           const result = await streamWithKey(candidateKey, 'gemini-3.5-flash-lite');
           if (result.ok) {
@@ -1829,7 +1885,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
           }
         } catch (geminiErr) {
           if (!this.abortStreaming) {
-            console.warn(`Gemini Key #${keyIdx + 1} SSE notice, trying next fallback key:`, geminiErr?.name || geminiErr);
+            console.warn(`Gemini Key #${keyIdx + 1} SSE notice (${geminiErr?.message || geminiErr?.name || geminiErr}), trying next fallback key`);
             this.preferredGeminiKeyIndex = (keyIdx + 1) % geminiKeys.length;
           }
         }
@@ -1837,10 +1893,19 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
 
       // Stage 2: Model fallback (gemini-flash-lite-latest) across available keys if Stage 1 didn't succeed
       if (!streamSuccess && !this.abortStreaming) {
+        const savedPartialResponse = fullResponse.trim();
+        fullResponse = '';
+        hasReceivedFirstToken = false;
         for (const keyIdx of orderedKeyIndices) {
           if (this.abortStreaming || streamSuccess) break;
           const candidateKey = geminiKeys[keyIdx];
           if (!candidateKey) continue;
+          const stage2Ctrl = new AbortController();
+          const stage2Timer = setTimeout(() => stage2Ctrl.abort(), 12000);
+          const onUserAbort2 = () => stage2Ctrl.abort();
+          if (this.abortController && this.abortController.signal) {
+            this.abortController.signal.addEventListener('abort', onUserAbort2, { once: true });
+          }
           try {
             apiCallCount++;
             activeModelName = 'gemini-flash-lite-latest';
@@ -1855,13 +1920,14 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
                   maxOutputTokens: 600
                 }
               }),
-              signal: this.abortController ? this.abortController.signal : undefined
+              signal: stage2Ctrl.signal
             });
 
             if (backupRes.ok) {
               const bData = await backupRes.json();
               const bReply = bData.candidates?.[0]?.content?.parts?.[0]?.text;
               if (bReply) {
+                if (streamTextSpan) streamTextSpan.innerHTML = '';
                 handleIncomingChunk(bReply);
                 streamSuccess = true;
                 activeKeySlot = keyIdx + 1;
@@ -1871,7 +1937,17 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
             }
           } catch (bErr) {
             console.warn(`Fallback Gemini model notice (Key #${keyIdx + 1}):`, bErr);
+          } finally {
+            clearTimeout(stage2Timer);
+            if (this.abortController && this.abortController.signal) {
+              this.abortController.signal.removeEventListener('abort', onUserAbort2);
+            }
           }
+        }
+        // If Stage 2 also failed, preserve non-empty partial stream response cleanly instead of wiping everything
+        if (!streamSuccess && savedPartialResponse.length >= 20) {
+          handleIncomingChunk(savedPartialResponse);
+          streamSuccess = true;
         }
       }
 
@@ -1892,7 +1968,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       // Clean up cursor and typing wrap
       if (typingWrap) typingWrap.remove();
       if (cursor) cursor.remove();
-      if (streamTextSpan && fullResponse.length > 0 && streamSuccess) {
+      if (streamTextSpan && fullResponse.trim().length > 0 && (streamSuccess || this.abortStreaming)) {
         // Extract any markdown image URLs if emitted, into responseImages
         const markdownImageRegex = /!\[([^\]]*)\]\((https?:\/\/[^\s\)]+)\)/g;
         let imgMatch;
@@ -1963,9 +2039,8 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         this.bindMessageRowEvents(row, fullResponse);
       }
 
-      // Render verified campus image cards or polite notice beneath response
-      const messageBody = row.querySelector('.message-body');
-      if (responseImages && responseImages.length > 0) {
+      // Render verified campus image cards (if not already rendered early) or polite notice beneath response
+      if (!earlyImagesRendered && responseImages && responseImages.length > 0) {
         let displayImages = responseImages;
         const facultyImages = responseImages.filter(img => img.category === 'faculty' || (img.id && img.id.startsWith('faculty-')));
         if (facultyImages.length > 1) {
@@ -1976,7 +2051,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
           }
         }
         this.renderImagesBlock(messageBody, displayImages);
-      } else if (isVisualInquiry) {
+      } else if (!earlyImagesRendered && isVisualInquiry && (!responseImages || responseImages.length === 0)) {
         const noticeUrl = activeFaculty?.source_page || 'https://jklu.edu.in/faculty/';
         const noticeSubject = activeFaculty ? activeFaculty.canonical : (isUnlistedTeacherVisual ? 'this faculty member' : 'this specific topic');
         this.renderNoImagesNotice(messageBody, noticeUrl, noticeSubject);
@@ -2077,6 +2152,8 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
             class="chat-image-thumb" 
             src="${this.escapeHtml(primaryUrl)}" 
             alt="${this.escapeHtml(img.title || 'JKLU Campus Image')}"
+            loading="eager"
+            fetchpriority="high"
             decoding="async"
           />
           <button class="chat-image-dismiss-btn" title="Dismiss this image" aria-label="Dismiss this image">
@@ -2387,18 +2464,15 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     // Hyperlinks [text](url)
     html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s\)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--accent-cyan, #06b6d4); text-decoration:underline; font-weight:500; word-break:break-all;">$1</a>');
 
-    // Clean up any stray exclamation mark immediately preceding a link or proper name
-    html = html.replace(/!\s*(<a\b)/g, '$1');
-    html = html.replace(/!\s*([A-Z][a-z]+)/g, '$1');
+    // Clean up stray exclamation mark before an inline link without eating sentence spaces/newlines
+    html = html.replace(/!\s*(<a\b)/g, ' $1');
 
-    // Unordered lists
-    html = html.replace(/^\s*[\-\*]\s+(.*)$/gim, '<li>$1</li>');
-    html = html.replace(/(<li>.*<\/li>)/gims, '<ul>$1</ul>');
-    // Deduplicate nested <ul>
-    html = html.replace(/<\/ul>\s*<ul>/g, '');
+    // Contiguous Unordered & Ordered lists (never wrap paragraphs between two lists)
+    html = html.replace(/^\s*[\-\*]\s+(.*)$/gim, '<uli>$1</uli>');
+    html = html.replace(/(?:<uli>[^\n]*<\/uli>(?:\r?\n)?)+/g, m => `\n\n<ul>${m.replace(/\r?\n/g, '').replace(/<uli>/g, '<li>').replace(/<\/uli>/g, '</li>')}</ul>\n\n`);
 
-    // Ordered lists
-    html = html.replace(/^\s*\d+\.\s+(.*)$/gim, '<li>$1</li>');
+    html = html.replace(/^\s*\d+\.\s+(.*)$/gim, '<oli>$1</oli>');
+    html = html.replace(/(?:<oli>[^\n]*<\/oli>(?:\r?\n)?)+/g, m => `\n\n<ol>${m.replace(/\r?\n/g, '').replace(/<oli>/g, '<li>').replace(/<\/oli>/g, '</li>')}</ol>\n\n`);
 
     // Paragraph breaks
     const paragraphs = html.split(/\n\n+/);

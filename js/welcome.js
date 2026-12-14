@@ -156,9 +156,14 @@ class OpeningAnimationManager {
   }
 
   bindEvents() {
+    this._lastViewportWidth = window.innerWidth;
     window.addEventListener('resize', () => {
       this.setupCanvas();
-      this.initParticles();
+      // Only re-seed particles when width changes meaningfully (avoid Android keyboard resize jank)
+      if (Math.abs(window.innerWidth - this._lastViewportWidth) > 12) {
+        this._lastViewportWidth = window.innerWidth;
+        this.initParticles();
+      }
     });
 
     // 3D Parallax on mouse movement
@@ -539,11 +544,15 @@ class OpeningAnimationManager {
       localStorage.setItem('jklu_has_seen_intro', 'true');
     } catch (e) {}
 
-    // Pause video
+    // Pause video & stop background particle loop to keep Android UI/network fast during chat
     if (this.video) {
       try {
         this.video.pause();
       } catch (e) {}
+    }
+    if (this.canvasAnimId) {
+      cancelAnimationFrame(this.canvasAnimId);
+      this.canvasAnimId = null;
     }
 
     // 1. Opening screen blurs, expands slightly and dissolves
@@ -560,9 +569,9 @@ class OpeningAnimationManager {
       this.screen.classList.add('opening-hidden', 'welcome-hidden');
       document.body.classList.remove('intro-active', 'welcome-active');
 
-      // Autofocus composer input box for immediate conversation
+      // Autofocus composer input box only on desktop (avoid forcing virtual keyboard open on Android before user taps)
       const input = document.getElementById('user-input-textarea');
-      if (input) {
+      if (input && window.innerWidth > 768) {
         input.focus();
       }
     }, 850);
@@ -626,7 +635,7 @@ class OpeningAnimationManager {
     }
 
     setTimeout(() => {
-      if (this.nameInput) {
+      if (this.nameInput && window.innerWidth > 768) {
         this.nameInput.focus();
         this.nameInput.select();
       }

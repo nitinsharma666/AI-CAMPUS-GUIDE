@@ -2465,6 +2465,15 @@ input:checked + .slider:before {
     display: none;
   }
 
+  /* Lighten heavy backdrop blurs on Android/mobile for smooth 60fps scrolling & keyboard input */
+  .chat-header,
+  .finale-community-card.light-community-card,
+  .finale-community-card,
+  .crystal-glass-card-3d {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
   /* Prevent iOS Safari automatic zoom on input focus */
   .composer-textarea,
   .sidebar-search input,
@@ -2481,27 +2490,28 @@ input:checked + .slider:before {
     -webkit-overflow-scrolling: touch;
   }
 
-  .opening-top-header {
-    padding: 12px 14px;
+  .cinematic-top-header {
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
     flex-wrap: wrap;
     gap: 8px;
   }
 
-  .header-logo-chip {
-    padding: 6px 12px 6px 6px;
+  .cinematic-header-brand {
+    padding: 5px 10px 5px 6px;
     gap: 8px;
   }
 
-  .header-chip-title {
-    font-size: 12px;
+  .cinematic-header-title {
+    font-size: 11.5px;
   }
 
-  .header-chip-sub {
-    font-size: 9px;
+  .cinematic-header-badge {
+    font-size: 8.5px;
   }
 
-  .skip-intro-header-btn {
-    padding: 7px 14px;
+  .cinematic-sound-btn,
+  .cinematic-skip-btn {
+    padding: 7px 12px;
     font-size: 12px;
   }
 
@@ -2513,8 +2523,8 @@ input:checked + .slider:before {
     display: none !important;
   }
 
-  .opening-content-stage {
-    padding: 56px 12px 16px;
+  .opening-content.light-finale {
+    padding: 68px 12px 16px;
   }
 
   .logo-glass-pedestal {
@@ -2686,19 +2696,19 @@ input:checked + .slider:before {
     padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
-  .composer-box {
-    border-radius: 20px;
-    padding: 5px 6px 5px 10px;
+  .composer-pill {
+    border-radius: 22px;
+    padding: 6px 8px 6px 10px;
     gap: 6px;
   }
 
   .composer-textarea {
-    min-height: 38px;
-    padding: 8px 2px;
+    min-height: 36px;
+    padding: 7px 2px;
   }
 
-  .attach-btn,
-  .send-btn {
+  .composer-action-btn,
+  .composer-send-btn {
     width: 38px;
     height: 38px;
   }
