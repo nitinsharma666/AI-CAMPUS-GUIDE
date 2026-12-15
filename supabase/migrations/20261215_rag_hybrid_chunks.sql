@@ -149,3 +149,37 @@ $$;
 -- Grant execute permission to PostgREST roles
 GRANT EXECUTE ON FUNCTION public.match_campus_chunks(text, extensions.vector, integer, text)
   TO anon, authenticated, service_role;
+
+-- =============================================================================
+-- SECURITY HARDENING: Lock down write access on all public campus tables
+-- Ensures anon / authenticated clients have READ-ONLY access (SELECT),
+-- preventing unauthenticated data poisoning via Supabase REST / PostgREST.
+-- =============================================================================
+DO $$
+DECLARE
+  tbl text;
+  pol record;
+BEGIN
+  FOREACH tbl IN ARRAY ARRAY['campus_knowledge', 'campus_images', 'campus_knowledge_chunks'] LOOP
+    IF to_regclass(format('public.%I', tbl)) IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', tbl);
+      EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.%I FROM anon, authenticated', tbl);
+      EXECUTE format('GRANT SELECT ON public.%I TO anon, authenticated', tbl);
+      EXECUTE format('GRANT ALL ON public.%I TO service_role', tbl);
+
+      FOR pol IN
+        SELECT policyname
+        FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = tbl AND cmd IN ('INSERT', 'UPDATE', 'DELETE', 'ALL')
+      LOOP
+        EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', pol.policyname, tbl);
+      END LOOP;
+
+      EXECUTE format(
+        'CREATE POLICY %I ON public.%I FOR SELECT TO anon, authenticated USING (true)',
+        'Public read only on ' || tbl,
+        tbl
+      );
+    END IF;
+  END LOOP;
+END $$;

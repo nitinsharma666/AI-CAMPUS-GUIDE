@@ -1,7 +1,11 @@
 const { VERIFIED_IMAGES } = require('./verified_images_data');
 
 const SUPABASE_URL = 'https://mtwlyixmnaaeccifeiee.supabase.co';
-const SERVICE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10d2x5aXhtbmFhZWNjaWZlaWVlIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5MTQ1NzMzMCwiZXhwIjoyMTA3MDMzMzMwfQ.o_t188d3d2W3rB8r1517m4k48_fG529b392m8qKq9m4';
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+if (!SERVICE_KEY) {
+  console.error('Missing SUPABASE_SERVICE_ROLE_KEY environment variable. Export it before running this script.');
+  process.exit(1);
+}
 
 async function upload() {
   console.log(`Upserting ${VERIFIED_IMAGES.length} images to Supabase...`);

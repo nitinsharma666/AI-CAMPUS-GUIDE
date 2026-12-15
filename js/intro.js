@@ -77,14 +77,14 @@ class CinematicIntroManager {
 
     if (this.skipBtn) {
       this.skipBtn.addEventListener('click', () => {
-        window.soundEngine.playClick();
+        if (window.soundEngine && window.soundEngine.playClick) window.soundEngine.playClick();
         this.triggerTransition();
       });
     }
 
     if (this.soundToggleBtn) {
       this.soundToggleBtn.addEventListener('click', () => {
-        const isEnabled = window.soundEngine.toggle();
+        const isEnabled = (window.soundEngine && window.soundEngine.toggle) ? window.soundEngine.toggle() : false;
         const text = this.soundToggleBtn.querySelector('.sound-btn-text');
         const icon = this.soundToggleBtn.querySelector('.sound-icon');
         
@@ -95,7 +95,7 @@ class CinematicIntroManager {
             <path d="M11 5L6 9H2V15H6L11 19V5Z" />
             <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
           `;
-          window.soundEngine.playIntroSwell();
+          if (window.soundEngine && window.soundEngine.playIntroSwell) window.soundEngine.playIntroSwell();
         } else {
           text.textContent = 'Sound: Off';
           icon.classList.add('icon-muted');
@@ -235,7 +235,9 @@ class CinematicIntroManager {
     }
 
     // Play cinematic sound transition
-    window.soundEngine.playTransitionWarp();
+    if (window.soundEngine && window.soundEngine.playTransitionWarp) {
+      window.soundEngine.playTransitionWarp();
+    }
 
     // 1. Add transitioning class to intro (blurs, zooms slightly, fades out)
     this.container.classList.add('transitioning');
