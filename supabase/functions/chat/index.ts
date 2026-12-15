@@ -230,36 +230,88 @@ Deno.serve(async (req: Request) => {
 
     const skipKnowledgeSearch = isGreeting || isGeneralCapability || isStudentIdentity || isConversationalAck || isWorkflowQuery || isDateOrDayInquiry || isMakerInquiry;
 
-    // Optional Time-Limited Text Knowledge Retrieval (skips for conversational intents; fails fast)
+    // Optional Time-Limited Hybrid RAG Retrieval (Vector + FTS via match_campus_chunks, falling back cleanly to search_campus_knowledge)
     if (!skipKnowledgeSearch && latestUserTurn && latestUserTurn.trim().length >= 2) {
       try {
-        const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_knowledge`, {
-          method: "POST",
-          headers: {
-            "apikey": supabaseKey,
-            "Authorization": `Bearer ${supabaseKey}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            query_text: latestUserTurn.trim(),
-            match_count: 6
-          }),
-          signal: AbortSignal.timeout(900)
-        });
+        let records: any[] = [];
+        let queryEmbedding: number[] | null = null;
 
-        if (rpcRes.ok) {
-          const records = await rpcRes.json();
-          if (Array.isArray(records) && records.length > 0) {
-            for (const r of records) {
-              matchedSources.push({
-                title: r.title,
-                source_url: r.source_url,
-                category: r.category
-              });
+        for (const embedKey of candidateApiKeys) {
+          try {
+            const embedRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=${embedKey}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                content: { parts: [{ text: latestUserTurn.trim().slice(0, 600) }] },
+                outputDimensionality: 768
+              }),
+              signal: AbortSignal.timeout(1200)
+            });
+            if (embedRes.ok) {
+              const eData = await embedRes.json();
+              if (Array.isArray(eData?.embedding?.values) && eData.embedding.values.length === 768) {
+                queryEmbedding = eData.embedding.values;
+                break;
+              }
             }
-            verifiedKnowledgeBlock = "\n\n### Verified Knowledge from Official JKLU Website (https://jklu.edu.in/):\n" +
-              records.map((r: any) => `**Source Page: [${r.title}](${r.source_url})**\n${(r.content || "").replace(/Lorem ipsum dolor sit amet[^.\n]*\.?/gi, "").trim()}`).join("\n\n---\n\n");
+          } catch (_embErr) {}
+        }
+
+        if (queryEmbedding) {
+          const ragRes = await fetch(`${supabaseUrl}/rest/v1/rpc/match_campus_chunks`, {
+            method: "POST",
+            headers: {
+              "apikey": supabaseKey,
+              "Authorization": `Bearer ${supabaseKey}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              query_text: latestUserTurn.trim(),
+              query_embedding: queryEmbedding,
+              match_count: 6,
+              filter_category: null
+            }),
+            signal: AbortSignal.timeout(1500)
+          });
+          if (ragRes.ok) {
+            const ragData = await ragRes.json();
+            if (Array.isArray(ragData) && ragData.length > 0) {
+              records = ragData;
+            }
           }
+        }
+
+        // Fallback cleanly to legacy FTS search_campus_knowledge if hybrid chunks aren't populated yet
+        if (records.length === 0) {
+          const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_knowledge`, {
+            method: "POST",
+            headers: {
+              "apikey": supabaseKey,
+              "Authorization": `Bearer ${supabaseKey}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              query_text: latestUserTurn.trim(),
+              match_count: 6
+            }),
+            signal: AbortSignal.timeout(900)
+          });
+          if (rpcRes.ok) {
+            const legacyData = await rpcRes.json();
+            if (Array.isArray(legacyData)) records = legacyData;
+          }
+        }
+
+        if (records.length > 0) {
+          for (const r of records) {
+            matchedSources.push({
+              title: r.title,
+              source_url: r.source_url,
+              category: r.category
+            });
+          }
+          verifiedKnowledgeBlock = "\n\n### Verified Knowledge from Official JKLU Website (https://jklu.edu.in/):\n" +
+            records.map((r: any) => `**Source Page: [${r.title}](${r.source_url})**\n${(r.content || "").replace(/Lorem ipsum dolor sit amet[^.\n]*\.?/gi, "").trim()}`).join("\n\n---\n\n");
         }
       } catch (kbErr) {
         console.warn("Knowledge retrieval gracefully skipped:", kbErr);

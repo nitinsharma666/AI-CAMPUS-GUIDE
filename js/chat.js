@@ -1425,14 +1425,91 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
 
         if (needKbFetch || needImgFetch) {
           try {
-            apiCallCount += (needKbFetch ? 1 : 0) + (needImgFetch ? 1 : 0);
-            const [kbResult, imgResult] = await Promise.all([
-              needKbFetch ? fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_knowledge`, {
+            const fetchHybridKnowledge = async () => {
+              // Fast skip to keyword RPC if Hybrid RAG endpoint isn't provisioned yet in this session
+              if (this._hybridRagChecked && !this._hybridRagAvailable) {
+                apiCallCount++;
+                const r = await fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_knowledge`, {
+                  method: 'POST',
+                  headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ query_text: queryText, match_count: 6 }),
+                  signal: AbortSignal.timeout(2500)
+                });
+                return r.ok ? r.json() : [];
+              }
+
+              // Step A: Embed user query via gemini-embedding-001 (768-dim) with key failover
+              let queryEmbedding = null;
+              const startEmbedIdx = Number.isInteger(this.preferredGeminiKeyIndex) ? this.preferredGeminiKeyIndex : 0;
+              for (let offset = 0; offset < geminiKeys.length; offset++) {
+                const k = geminiKeys[(startEmbedIdx + offset) % geminiKeys.length];
+                try {
+                  apiCallCount++;
+                  const eRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=${k}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      content: { parts: [{ text: userMessage.slice(0, 600) }] },
+                      outputDimensionality: 768
+                    }),
+                    signal: AbortSignal.timeout(1600)
+                  });
+                  if (eRes.ok) {
+                    const eJson = await eRes.json();
+                    if (Array.isArray(eJson?.embedding?.values) && eJson.embedding.values.length === 768) {
+                      queryEmbedding = eJson.embedding.values;
+                      break;
+                    }
+                  }
+                } catch (e) {}
+              }
+
+              // Step B: Try Hybrid RRF vector+FTS search (match_campus_chunks)
+              if (queryEmbedding) {
+                try {
+                  apiCallCount++;
+                  const ragRes = await fetch(`${supabaseUrl}/rest/v1/rpc/match_campus_chunks`, {
+                    method: 'POST',
+                    headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      query_text: queryText,
+                      query_embedding: queryEmbedding,
+                      match_count: 6,
+                      filter_category: null
+                    }),
+                    signal: AbortSignal.timeout(2200)
+                  });
+                  if (ragRes.ok) {
+                    const ragRows = await ragRes.json();
+                    if (Array.isArray(ragRows) && ragRows.length > 0) {
+                      this._hybridRagChecked = true;
+                      this._hybridRagAvailable = true;
+                      return ragRows;
+                    }
+                    // Table exists but has 0 chunks yet -> fallback safely
+                    this._hybridRagChecked = true;
+                    this._hybridRagAvailable = false;
+                  } else if (ragRes.status === 404) {
+                    this._hybridRagChecked = true;
+                    this._hybridRagAvailable = false;
+                  }
+                } catch (ragErr) {}
+              }
+
+              // Step C: Guaranteed safe fallback to existing keyword RPC (search_campus_knowledge)
+              apiCallCount++;
+              const fbRes = await fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_knowledge`, {
                 method: 'POST',
                 headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Content-Type': 'application/json' },
                 body: JSON.stringify({ query_text: queryText, match_count: 6 }),
                 signal: AbortSignal.timeout(2500)
-              }).then(r => r.ok ? r.json() : []).catch(() => []) : Promise.resolve(kbRecords),
+              });
+              return fbRes.ok ? fbRes.json() : [];
+            };
+
+            if (needImgFetch) apiCallCount++;
+            const [kbResult, imgResult] = await Promise.all([
+              needKbFetch ? fetchHybridKnowledge().catch(() => []) : Promise.resolve(kbRecords),
 
               needImgFetch ? fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_images`, {
                 method: 'POST',
@@ -1500,7 +1577,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         complaintNotice = '\n\n### USER FEEDBACK REGARDING UNWANTED IMAGE:\n- The user is reporting an unwanted picture. Acknowledge politely that the interface automated search matched a keyword previously. Clarify accurate context and do NOT claim any picture is displayed.';
       }
 
-      const looksHinglish = /\b(?:kya|hai|hain|ho|hun|hoon|kaise|kaisa|kaisi|batao|bata|dikhao|dikha|aur|or|mera|meri|mere|apna|aap|tum|bhai|yaar|kal|aaj|kab|kaha|kahan|kyu|kyun|nahi|nhi|haan|han|chahiye|karo|kr|krr|krna|krne|hona|hogi|hoga|baare|bare|mein|me|se|ko|ke|ki|ka|prr|par|vala|wali|wale)\b/i.test(userMessage);
+      const looksHinglish = /\b(?:kya|hai|hain|hun|hoon|kaise|kaisa|kaisi|batao|bata|dikhao|dikha|aur|mera|meri|mere|apna|aap|tum|bhai|yaar|kal|aaj|kab|kaha|kahan|kyu|kyun|nahi|nhi|haan|han|chahiye|karo|kr|krr|krna|krne|hona|hogi|hoga|baare|bare|mein|se|ko|ke|ki|ka|prr|vala|wali|wale)\b/i.test(userMessage);
       const languageDirective = looksHinglish
         ? 'The student wrote in Hinglish/Hindi. Reply in natural, conversational modern Hinglish (matching their script/tone).'
         : 'The student wrote in English. Reply STRICTLY in natural, fluent English ONLY (do NOT mix Hindi/Hinglish words like "ke baare mein", "aapke", "yeh rahi", or "suno").';
