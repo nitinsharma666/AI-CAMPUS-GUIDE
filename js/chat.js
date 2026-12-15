@@ -136,15 +136,41 @@ class ChatEngine {
 
   updateStudentWelcomeUI() {
     const p = this.getStudentProfile();
-    if (!p || !this.welcomeHero) return;
-    const greetingEl = this.welcomeHero.querySelector('.hero-greeting');
-    const subtextEl = this.welcomeHero.querySelector('.hero-subtext');
-    if (greetingEl) {
-      greetingEl.textContent = `Welcome back, ${p.name || 'Scholar'}!`;
+    if (!p) return;
+
+    const fullName = (p.name || 'Rohan').trim();
+    const parts = fullName.split(/\s+/).filter(Boolean);
+    const initials = (parts.length >= 2
+      ? (parts[0][0] + parts[parts.length - 1][0])
+      : fullName.slice(0, 2)).toUpperCase() || 'ST';
+    const shortYear = (p.year || '1st Year').replace(' (Fresher)', '').replace('Year', 'Yr');
+    const sec = p.section || 'Section C';
+    const roll = (p.rollNo || '').trim();
+
+    if (this.welcomeHero) {
+      const greetingEl = this.welcomeHero.querySelector('.hero-greeting');
+      const subtextEl = this.welcomeHero.querySelector('.hero-subtext');
+      if (greetingEl) {
+        greetingEl.textContent = `Welcome back, ${fullName || 'Scholar'}!`;
+      }
+      if (subtextEl) {
+        subtextEl.textContent = `Your intelligent academic mentor calibrated for ${sec} (${p.year || '1st Year'}) • Roll No: ${roll || 'JKLU Student'}. Ask about your lectures today, professors, syllabus, or campus life.`;
+      }
     }
-    if (subtextEl) {
-      subtextEl.textContent = `Your intelligent academic mentor calibrated for ${p.section || 'Section C'} (${p.year || '1st Year'}) • Roll No: ${p.rollNo || 'JKLU Student'}. Ask about your lectures today, professors, syllabus, or campus life.`;
-    }
+
+    // Keep sidebar footer login card synced with active student profile
+    const sbInitials = document.getElementById('sidebar-user-initials');
+    const sbName = document.getElementById('sidebar-user-name');
+    const sbMeta = document.getElementById('sidebar-user-meta');
+    if (sbInitials) sbInitials.textContent = initials;
+    if (sbName) sbName.textContent = fullName;
+    if (sbMeta) sbMeta.textContent = roll ? `${sec} • ${shortYear} • ${roll}` : `${sec} • ${shortYear}`;
+
+    // Keep header pill synced too
+    const pillName = document.getElementById('student-pill-name');
+    const pillMeta = document.getElementById('student-pill-meta');
+    if (pillName) pillName.textContent = fullName;
+    if (pillMeta) pillMeta.textContent = `${sec.replace('Section ', 'Sec ')} • ${shortYear}`;
   }
 
   loadChats() {
@@ -316,6 +342,17 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
     const heroTourBtn = document.getElementById('hero-campus-tour-btn');
     if (heroTourBtn) {
       heroTourBtn.addEventListener('click', triggerCampusIntro);
+    }
+    const sidebarProfileCard = document.getElementById('sidebar-user-profile-card');
+    if (sidebarProfileCard) {
+      sidebarProfileCard.addEventListener('click', (e) => {
+        if (e.target && e.target.closest && e.target.closest('#settings-trigger-btn')) return;
+        const mgr = window.welcomeManager || window.openingManager || window.introManager;
+        if (mgr && mgr.reopenStudentOnboarding) {
+          if (window.innerWidth <= 900) this.toggleSidebar(false);
+          mgr.reopenStudentOnboarding();
+        }
+      });
     }
     const sidebarIntroBtn = document.getElementById('sidebar-replay-intro-btn');
     if (sidebarIntroBtn) {
