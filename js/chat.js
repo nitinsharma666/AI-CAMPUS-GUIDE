@@ -76,7 +76,7 @@ class ChatEngine {
     this.fileChipName = document.getElementById('file-chip-name');
     this.chipRemoveBtn = document.getElementById('chip-remove-btn');
     this.micBtn = document.getElementById('mic-input-btn');
-    
+
     // Settings modal elements
     this.settingsBtn = document.getElementById('settings-trigger-btn');
     this.settingsModal = document.getElementById('settings-modal');
@@ -140,7 +140,7 @@ class ChatEngine {
           };
         }
       }
-    } catch (e) {}
+    } catch (e) { }
     return {
       name: 'Rohan',
       rollNo: '2026BTECH042',
@@ -212,7 +212,7 @@ class ChatEngine {
           }
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     // Initial default mock history
     const initial = {
@@ -270,7 +270,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
   saveChats() {
     try {
       localStorage.setItem('campus_buddy_chats', JSON.stringify(this.chats));
-    } catch (e) {}
+    } catch (e) { }
   }
 
   bindEvents() {
@@ -463,6 +463,9 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
     // Settings Modal
     if (this.settingsBtn && this.settingsModal) {
       this.settingsBtn.addEventListener('click', () => {
+        if (this.settingSoundToggle) {
+          this.settingSoundToggle.checked = window.soundEngine ? Boolean(window.soundEngine.enabled) : true;
+        }
         this.settingsModal.style.display = 'flex';
       });
     }
@@ -530,6 +533,9 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
   }
 
   updateSoundIcon(isEnabled) {
+    if (this.settingSoundToggle) {
+      this.settingSoundToggle.checked = Boolean(isEnabled);
+    }
     if (!this.headerSoundBtn) return;
     if (isEnabled) {
       this.headerSoundBtn.innerHTML = `
@@ -580,7 +586,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
   toggleSidebar(forceState) {
     if (!this.sidebar) return;
     const isCollapsed = forceState !== undefined ? !forceState : !this.sidebar.classList.contains('collapsed');
-    
+
     if (isCollapsed) {
       this.sidebar.classList.add('collapsed');
       if (this.sidebarBackdrop) this.sidebarBackdrop.classList.remove('active');
@@ -592,7 +598,17 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
     }
   }
 
+  abortActiveStream() {
+    if (this.isStreaming || this.isRequestPending) {
+      this.abortStreaming = true;
+      if (this.abortController) {
+        try { this.abortController.abort(); } catch (e) { }
+      }
+    }
+  }
+
   startNewConversation() {
+    this.abortActiveStream();
     this.currentChatId = 'session_' + Date.now();
     this.messagesStream.innerHTML = '';
     this.welcomeHero.style.display = 'flex';
@@ -604,13 +620,10 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
     this.adjustTextareaHeight();
     this.toggleSendButton();
     this.inputBox.focus();
-    
-    if (window.innerWidth <= 900) {
-      this.toggleSidebar(false);
-    }
   }
 
   clearCurrentConversation() {
+    this.abortActiveStream();
     this.messagesStream.innerHTML = '';
     this.welcomeHero.style.display = 'flex';
     if (this.chats[this.currentChatId]) {
@@ -672,6 +685,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
     const chat = this.chats[chatId];
     if (!chat) return;
 
+    this.abortActiveStream();
     this.currentChatId = chatId;
     this.renderChatHistory();
 
@@ -696,9 +710,13 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
   }
 
   deleteChat(chatId) {
+    const isActive = this.currentChatId === chatId;
+    if (isActive) {
+      this.abortActiveStream();
+    }
     delete this.chats[chatId];
     this.saveChats();
-    if (this.currentChatId === chatId) {
+    if (isActive) {
       this.startNewConversation();
     } else {
       this.renderChatHistory();
@@ -718,7 +736,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
     if (this.isStreaming) {
       this.abortStreaming = true;
       if (this.abortController) {
-        try { this.abortController.abort(); } catch (e) {}
+        try { this.abortController.abort(); } catch (e) { }
       }
       return;
     }
@@ -786,7 +804,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
   appendUserMessage(text, attachment, animate = true) {
     const row = document.createElement('div');
     row.className = 'message-row user';
-    
+
     let attachmentHtml = '';
     if (attachment) {
       attachmentHtml = `
@@ -924,19 +942,26 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
     const speakBtn = row.querySelector('.speak-btn');
     if (speakBtn && 'speechSynthesis' in window) {
       speakBtn.addEventListener('click', () => {
-        if (window.speechSynthesis.speaking) {
-          window.speechSynthesis.cancel();
-          speakBtn.querySelector('span').textContent = 'Speak';
+        const label = speakBtn.querySelector('span');
+        const wasActive = window.speechSynthesis.speaking && this._activeSpeakBtn === speakBtn;
+        window.speechSynthesis.cancel();
+        document.querySelectorAll('.speak-btn span').forEach(s => { s.textContent = 'Speak'; });
+        this._activeSpeakBtn = null;
+        if (wasActive) {
           return;
         }
         const cleanText = rawContent.replace(/```[\s\S]*?```/g, 'Code block omitted.').replace(/[#*`_]/g, '');
         const utter = new SpeechSynthesisUtterance(cleanText);
         utter.rate = 1.05;
         utter.pitch = 1.0;
-        utter.onend = () => {
-          speakBtn.querySelector('span').textContent = 'Speak';
+        const resetLabel = () => {
+          if (label) label.textContent = 'Speak';
+          if (this._activeSpeakBtn === speakBtn) this._activeSpeakBtn = null;
         };
-        speakBtn.querySelector('span').textContent = 'Stop';
+        utter.onend = resetLabel;
+        utter.onerror = resetLabel;
+        this._activeSpeakBtn = speakBtn;
+        if (label) label.textContent = 'Stop';
         window.speechSynthesis.speak(utter);
       });
     }
@@ -961,6 +986,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
   // Realistic Streaming Response connected to Supabase chat Edge Function & Gemini 3.1 Flash Lite
   async generateResponse(userPrompt, attachment) {
     const userMessage = (userPrompt || '').trim();
+    const targetChatId = this.currentChatId;
     this.isStreaming = true;
     this.isRequestPending = true;
     this.abortStreaming = false;
@@ -1183,41 +1209,41 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       const FACULTY_DIRECTORY = (typeof VERIFIED_FACULTY_DATA !== 'undefined' && Array.isArray(VERIFIED_FACULTY_DATA) && VERIFIED_FACULTY_DATA.length > 0)
         ? VERIFIED_FACULTY_DATA
         : [
-            {
-              canonical: 'Prof. Vijaysekhar Chellaboina',
-              shortName: 'Vijaysekhar Chellaboina',
-              designation: 'Vice Chancellor & Senior Professor',
-              institute: 'JK Lakshmipat University',
-              aliases: ['vc', 'vc sir', 'v c', 'v c sir', 'vice chancellor', 'vice-chancellor', 'vijaysekhar', 'vijay sekhar', 'chellaboina', 'vijaysekhar chellaboina', 'prof chellaboina'],
-              hasPhoto: true,
-              image: {
-                id: 'faculty-prof-vijaysekhar-chellaboina',
-                title: 'Prof. Vijaysekhar Chellaboina - Vice Chancellor & Senior Professor',
-                caption: 'Prof. Vijaysekhar Chellaboina, Vice Chancellor & Senior Professor at JK Lakshmipat University.',
-                url: 'https://mtwlyixmnaaeccifeiee.supabase.co/storage/v1/object/public/campus-images/faculty/faculty-prof-vijaysekhar-chellaboina.webp',
-                thumbnail_url: 'https://mtwlyixmnaaeccifeiee.supabase.co/storage/v1/object/public/campus-images/faculty/faculty-prof-vijaysekhar-chellaboina.webp',
-                fallback_url: 'https://jklu.edu.in/uploads/images/JKLU-VC.webp',
-                source_page: 'https://jklu.edu.in/about-us/leadership-insights',
-                source_label: 'Official JKLU Faculty Profile',
-                category: 'faculty',
-                attribution: 'Official JKLU Portal',
-                is_verified: true,
-                is_illustrative: false
-              },
-              bio: 'Prof. Vijaysekhar Chellaboina is the Vice Chancellor & Senior Professor at JK Lakshmipat University (JKLU), Jaipur.'
+          {
+            canonical: 'Prof. Vijaysekhar Chellaboina',
+            shortName: 'Vijaysekhar Chellaboina',
+            designation: 'Vice Chancellor & Senior Professor',
+            institute: 'JK Lakshmipat University',
+            aliases: ['vc', 'vc sir', 'v c', 'v c sir', 'vice chancellor', 'vice-chancellor', 'vijaysekhar', 'vijay sekhar', 'chellaboina', 'vijaysekhar chellaboina', 'prof chellaboina'],
+            hasPhoto: true,
+            image: {
+              id: 'faculty-prof-vijaysekhar-chellaboina',
+              title: 'Prof. Vijaysekhar Chellaboina - Vice Chancellor & Senior Professor',
+              caption: 'Prof. Vijaysekhar Chellaboina, Vice Chancellor & Senior Professor at JK Lakshmipat University.',
+              url: 'https://mtwlyixmnaaeccifeiee.supabase.co/storage/v1/object/public/campus-images/faculty/faculty-prof-vijaysekhar-chellaboina.webp',
+              thumbnail_url: 'https://mtwlyixmnaaeccifeiee.supabase.co/storage/v1/object/public/campus-images/faculty/faculty-prof-vijaysekhar-chellaboina.webp',
+              fallback_url: 'https://jklu.edu.in/uploads/images/JKLU-VC.webp',
+              source_page: 'https://jklu.edu.in/about-us/leadership-insights',
+              source_label: 'Official JKLU Faculty Profile',
+              category: 'faculty',
+              attribution: 'Official JKLU Portal',
+              is_verified: true,
+              is_illustrative: false
             },
-            {
-              canonical: 'Dr. Akshay',
-              shortName: 'Akshay',
-              designation: 'Faculty – Fundamentals of Prof. Communication (CC1110)',
-              institute: 'Centre for Communication & Critical Thinking (CCCT), JKLU',
-              aliases: ['dr akshay', 'dr. akshay', 'akshay sir', 'akshay'],
-              hasPhoto: false,
-              image: null,
-              source_page: 'https://jklu.edu.in/centres/centre-for-communication-and-critical-thinking/',
-              bio: 'Dr. Akshay teaches Fundamentals of Professional Communication (CC1110) for B.Tech First Semester students at JKLU. Official photograph is not listed on the public JKLU web directory.'
-            }
-          ];
+            bio: 'Prof. Vijaysekhar Chellaboina is the Vice Chancellor & Senior Professor at JK Lakshmipat University (JKLU), Jaipur.'
+          },
+          {
+            canonical: 'Dr. Akshay',
+            shortName: 'Akshay',
+            designation: 'Faculty – Fundamentals of Prof. Communication (CC1110)',
+            institute: 'Centre for Communication & Critical Thinking (CCCT), JKLU',
+            aliases: ['dr akshay', 'dr. akshay', 'akshay sir', 'akshay'],
+            hasPhoto: false,
+            image: null,
+            source_page: 'https://jklu.edu.in/centres/centre-for-communication-and-critical-thinking/',
+            bio: 'Dr. Akshay teaches Fundamentals of Professional Communication (CC1110) for B.Tech First Semester students at JKLU. Official photograph is not listed on the public JKLU web directory.'
+          }
+        ];
 
       // Pre-build global longest-alias matcher so specific names ("pro vc", "akshay sir") always beat short/partial tokens ("vc")
       const FACULTY_ALIAS_ENTRIES = [];
@@ -1229,12 +1255,13 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       FACULTY_ALIAS_ENTRIES.sort((a, b) => b.alias.length - a.alias.length);
 
       const CAMPUS_TOPICS = [
-        'hostel', 'hostels', 'boys hostel', 'girls hostel',
+        'hostel', 'hostels', 'boys hostel', 'girls hostel', 'accommodation',
         'library', 'lrc', 'learning resource centre',
         'sports', 'ground', 'gym', 'gymnasium', 'football', 'cricket', 'basketball', 'badminton',
-        'mess', 'canteen', 'cafeteria', 'food court',
-        'sabrang', 'spardha', 'campus', 'academic block', 'academic building',
-        'fountain', 'amphitheatre', 'makerspace', 'design studio', 'lab', 'labs', 'classroom',
+        'mess', 'canteen', 'cafeteria', 'food court', 'dining',
+        'sabrang', 'spardha', 'fest', 'festival', 'festivals',
+        'campus', 'jklu', 'college', 'university', 'academic block', 'academic building', 'auditorium',
+        'fountain', 'amphitheatre', 'makerspace', 'aic', 'design studio', 'lab', 'labs', 'classroom',
         'timetable', 'time table', 'schedule', 'academic calendar', 'calendar',
         'mid term', 'mid sem', 'end term', 'exam', 'exams', 'vacation', 'diwali vacation', 'winter vacation',
         'parichay', 'aarambh', 'orientation', 'convocation', 'founder day', 'engineers day',
@@ -1292,14 +1319,14 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         const t = text.toLowerCase().trim();
         const hasPronoun = /\b(?:her|his|him|she|he|they|them|their|unka|unki|unke|iska|iski|iske|inhe|unhe|unko)\b/i.test(t);
         const isPureVisual = /^(?:show\s+)?(?:pic|pics|photo|photos|image|images|tasveer|picture|pictures)(?:\s+(?:dikhao|bhi\s+dikhao|please|send|karo))?$/i.test(t) ||
-                             /^(?:dikhao|show|send|bhejo)\s+(?:pic|pics|photo|photos|image|images|tasveer)?$/i.test(t) ||
-                             /\b(?:where\s+(?:is|are)\s+(?:the\s+)?(?:pic|pics|photo|photos|image|images|picture|pictures)|(?:photo|photos|pic|pics|image|images|picture|pictures)\s*(?:kaha[n]?|kyu[n]?\s*nahi[n]?)|(?:not|nahi[n]?)\s*(?:showing|visible|seen|dikh\s*rahi|load\s*hui)|cant\s+see|can\'t\s+see|show\s+again|bhi\s+dikhao)\b/i.test(t);
+          /^(?:dikhao|show|send|bhejo)\s+(?:pic|pics|photo|photos|image|images|tasveer)?$/i.test(t) ||
+          /\b(?:where\s+(?:is|are)\s+(?:the\s+)?(?:pic|pics|photo|photos|image|images|picture|pictures)|(?:photo|photos|pic|pics|image|images|picture|pictures)\s*(?:kaha[n]?|kyu[n]?\s*nahi[n]?)|(?:not|nahi[n]?)\s*(?:showing|visible|seen|dikh\s*rahi|load\s*hui)|cant\s+see|can\'t\s+see|show\s+again|bhi\s+dikhao)\b/i.test(t);
         const isPureDetails = /^(?:tell me more|more details|aur batao|aur details|qualification|qualifications|research|background|courses|subjects|contact|email)\b/i.test(t);
         return hasPronoun || isPureVisual || isPureDetails;
       }
 
       const qLower = userMessage.toLowerCase();
-      const isImageComplaint = 
+      const isImageComplaint =
         /\b(?:why\s+(?:did\s+you\s+|do\s+you\s+|are\s+you\s+|u\s+)?(?:show|send|display|attach|put|give|load|share)|why\s+(?:the\s+|this\s+|that\s+)?(?:pic|pics|photo|photos|image|images|picture|pictures)|unwanted\s+(?:pic|pics|photo|photos|image|images|picture|pictures)|wrong\s+(?:pic|pics|photo|photos|image|images|picture|pictures)|(?:don'?t|do\s+not|stop|never|avoid|remove|delete|hide)\s+(?:show|showing|send|sending|display|attach|giving)?\s*(?:any\s+)?(?:pic|pics|photo|photos|image|images|picture|pictures)|no\s+(?:pic|pics|photo|photos|image|images|picture|pictures)|kyu[n]?\s+(?:bheja|bheji|dikhaya|dikhayi|dikha|show\s+ki)|photo\s+kyu|pic\s+kyu|tasveer\s+kyu|mat\s+dikhao)\b/i.test(qLower) ||
         qLower.includes('why you show') ||
         qLower.includes('why did you show') ||
@@ -1359,7 +1386,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       const isStudentIdentity = /\b(?:who\s+am\s+i|mera\s+naam|my\s+name|my\s+roll|mera\s+roll|my\s+section|mera\s+section|my\s+profile|meri\s+details)\b/i.test(qLower);
       const isConversationalAck = /^(?:ok|okay|thank\s+you|thanks|thx|shukriya|dhanyawad|got\s+it|theek\s+hai|cool|great|awesome|nice|haan|nahi|ha|bye|see\s+you)\b/i.test(qLower);
       const isWorkflowQuery = /\b(?:apply\s+for\s+leave|leave\s+application|leave\s+lena\s+hai|chhutti\s+chahiye|sick\s+leave|casual\s+leave|home\s+leave|fan\s+not\s+working|fan\s+is\s+not\s+working|ac\s+not\s+working|light\s+not\s+working|room\s+cleaning|bathroom\s+cleaning|washroom|water\s+leakage|my\s+requests)\b/i.test(qLower);
-      const isDateOrDayInquiry = /\b(?:today|todays|today\'s|aaj|current\s+date|current\s+day|what\s+date|which\s+day|kal|tomorrow|yesterday|date\s+today|day\s+today|time\s+now|current\s+time|calendar|convocation|founder\'?s?\s*day|event|events|holiday|holidays|chhutti|vacation|exam|exams|mid\s*sem|mid\s*term|end\s*sem|end\s*term)\b/i.test(qLower) || qLower.includes('kal') || qLower.includes('aaj');
+      const isDateOrDayInquiry = /\b(?:today|todays|today\'s|aaj|current\s+date|current\s+day|what\s+date|which\s+day|kal|parso|aajkal|tomorrow|yesterday|date\s+today|day\s+today|time\s+now|current\s+time|calendar|convocation|founder\'?s?\s*day|event|events|holiday|holidays|chhutti|vacation|exam|exams|mid\s*sem|mid\s*term|end\s*sem|end\s*term)\b/i.test(qLower);
       const isScheduleOrClassInquiry = /\b(?:class|classes|timetable|time\s+table|schedule|period|lecture|lectures|lab|labs)\b/i.test(qLower);
 
       // Schedule/calendar and administrative text topics shouldn't attach unrelated campus photos unless user explicitly asked for photos
@@ -1422,16 +1449,224 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       // 3. Extract search query for Supabase PostgreSQL retrieval (for non-faculty campus topics)
       const cleanKeyword = qLower
         .replace(/[^\w\s\.-]/g, ' ')
-        .replace(/\b(?:show|showing|me|us|photos|photo|pic|pics|picture|pictures|images|image|tasveer|tasveerein|gallery|dikhao|dikha|dikhana|dekho|dekhna|tell|about|who|where|when|why|is|are|was|were|the|some|any|all|of|in|at|on|for|from|with|by|a|an|and|or|ke|ki|ka|ko|se|batao|kaisa|hai|hain|sir|maam|madam|ji|karo|kijiye|please|can|could|would|you|her|his|their|this|that)\b/gi, ' ')
+        .replace(/\b(?:show|showing|me|us|photos|photo|pic|pics|picture|pictures|images|image|tasveer|tasveerein|gallery|portrait|dp|dikhao|dikha|dikhana|dekho|dekhna|tell|about|regarding|who|where|when|why|what|is|are|was|were|the|some|nice|real|actual|good|any|all|of|in|at|on|for|from|with|by|a|an|and|or|ke|ki|ka|ko|se|batao|kaisa|hai|hain|sir|maam|madam|ji|karo|kijiye|please|can|could|would|you|her|his|their|this|that|jklu|college|university|buddy|kuch|bhi|view|display|see|look)\b/gi, ' ')
         .replace(/\s+/g, ' ')
         .trim();
 
-      let queryText = cleanKeyword.length >= 2 ? cleanKeyword : userMessage;
+      if (!activeFaculty && (!activeTopic || activeTopic === 'jklu' || activeTopic === 'college' || activeTopic === 'university') && isExplicitVisualRequest && !isUnlistedTeacherVisual && !isCreatorFlow) {
+        if (!cleanKeyword) {
+          activeTopic = 'campus';
+        }
+      }
+
+      let queryText = cleanKeyword.length >= 2 ? cleanKeyword : (activeTopic === 'campus' ? 'campus' : userMessage);
       if (activeFaculty) {
         queryText = activeFaculty.shortName;
       } else if (activeTopic) {
-        queryText = activeTopic;
+        queryText = (activeTopic === 'jklu' || activeTopic === 'college' || activeTopic === 'university') ? 'campus' : activeTopic;
       }
+
+      // Local verified asset gallery for instant fallback & resilient external image fallback
+      const LOCAL_CAMPUS_GALLERY = {
+        campus: [
+          {
+            id: 'local-campus-main-banner',
+            title: 'JKLU Main Academic Complex & Courtyard',
+            caption: 'Iconic circular Academic Block and vibrant student courtyard at JK Lakshmipat University, Jaipur.',
+            url: 'assets/jklu-main-banner.webp',
+            thumbnail_url: 'assets/jklu-main-banner.webp',
+            fallback_url: 'assets/campus-bg.webp',
+            source_page: 'https://jklu.edu.in/',
+            source_label: 'Official JKLU Portal',
+            category: 'buildings',
+            attribution: 'Official JKLU Campus',
+            is_verified: true,
+            is_illustrative: false
+          },
+          {
+            id: 'local-campus-panorama',
+            title: 'JKLU 30-Acre Green Campus View',
+            caption: 'Lush eco-friendly JKLU campus grounds in Jaipur.',
+            url: 'assets/campus-bg.webp',
+            thumbnail_url: 'assets/campus-bg.webp',
+            fallback_url: 'assets/jklu-main-banner.webp',
+            source_page: 'https://jklu.edu.in/life-at-jklu/',
+            source_label: 'Life at JKLU',
+            category: 'buildings',
+            attribution: 'Official JKLU Campus',
+            is_verified: true,
+            is_illustrative: false
+          },
+          {
+            id: 'local-campus-lrc',
+            title: 'Learning Resource Centre (LRC Library)',
+            caption: 'Modern digital library, study halls, and research pods at JKLU.',
+            url: 'assets/lrc-library.webp',
+            thumbnail_url: 'assets/lrc-library.webp',
+            fallback_url: 'assets/campus-bg.webp',
+            source_page: 'https://jklu.edu.in/facilities/library/',
+            source_label: 'LRC Library',
+            category: 'library',
+            attribution: 'Official JKLU Campus',
+            is_verified: true,
+            is_illustrative: false
+          },
+          {
+            id: 'local-campus-hostel',
+            title: 'JKLU Residential Hostels',
+            caption: 'On-campus boys and girls hostel residential facilities at JKLU.',
+            url: 'assets/hostel-facility.webp',
+            thumbnail_url: 'assets/hostel-facility.webp',
+            fallback_url: 'assets/campus-bg.webp',
+            source_page: 'https://jklu.edu.in/life-at-jklu/hostel/',
+            source_label: 'Campus Hostels',
+            category: 'hostels_facilities',
+            attribution: 'Official JKLU Campus',
+            is_verified: true,
+            is_illustrative: false
+          }
+        ],
+        hostel: [
+          {
+            id: 'local-hostel-facility',
+            title: 'JKLU On-Campus Hostel Facilities',
+            caption: 'Separate secured boys and girls hostels with Wi-Fi, common rooms, and dining halls.',
+            url: 'assets/hostel-facility.webp',
+            thumbnail_url: 'assets/hostel-facility.webp',
+            fallback_url: 'assets/campus-bg.webp',
+            source_page: 'https://jklu.edu.in/life-at-jklu/hostel/',
+            source_label: 'Official JKLU Hostels',
+            category: 'hostels_facilities',
+            attribution: 'Official JKLU Campus',
+            is_verified: true,
+            is_illustrative: false
+          }
+        ],
+        library: [
+          {
+            id: 'local-lrc-library',
+            title: 'JKLU Learning Resource Centre (LRC)',
+            caption: 'Automated Koha OPAC library, digital IEEE/NDLI databases, and quiet study zones.',
+            url: 'assets/lrc-library.webp',
+            thumbnail_url: 'assets/lrc-library.webp',
+            fallback_url: 'assets/campus-bg.webp',
+            source_page: 'https://jklu.edu.in/facilities/library/',
+            source_label: 'Official JKLU LRC',
+            category: 'library',
+            attribution: 'Official JKLU Campus',
+            is_verified: true,
+            is_illustrative: false
+          }
+        ],
+        sabrang: [
+          {
+            id: 'local-sabrang-fest',
+            title: 'Sabrang — Annual Cultural Fest at JKLU',
+            caption: 'Flagship cultural, music, runway, and celebrity concert festival at JKLU.',
+            url: 'assets/sabrang-fest.webp',
+            thumbnail_url: 'assets/sabrang-fest.webp',
+            fallback_url: 'assets/festival-pic.webp',
+            source_page: 'https://jklu.edu.in/sabrang/',
+            source_label: 'Official Sabrang',
+            category: 'sabrang',
+            attribution: 'Official JKLU Campus',
+            is_verified: true,
+            is_illustrative: false
+          }
+        ],
+        sports: [
+          {
+            id: 'local-spardha-sports',
+            title: 'Spardha Sports Arena & Grounds',
+            caption: 'Cricket, football, basketball, lawn tennis, gym, and indoor athletics at JKLU.',
+            url: 'assets/spardha-sports.webp',
+            thumbnail_url: 'assets/spardha-sports.webp',
+            fallback_url: 'assets/campus-bg.webp',
+            source_page: 'https://jklu.edu.in/life-at-jklu/sports-and-recreation/',
+            source_label: 'Official Sports',
+            category: 'sports',
+            attribution: 'Official JKLU Campus',
+            is_verified: true,
+            is_illustrative: false
+          }
+        ],
+        lab: [
+          {
+            id: 'local-ai-lab',
+            title: 'JKLU Advanced AI & Engineering Labs',
+            caption: 'Hands-on AI, computing, electronics, and prototyping laboratories.',
+            url: 'assets/lab-ai.webp',
+            thumbnail_url: 'assets/lab-ai.webp',
+            fallback_url: 'assets/aic-makerspace.webp',
+            source_page: 'https://jklu.edu.in/academics/institute-of-engineering-and-technology/',
+            source_label: 'JKLU Labs',
+            category: 'labs',
+            attribution: 'Official JKLU Campus',
+            is_verified: true,
+            is_illustrative: false
+          }
+        ],
+        design: [
+          {
+            id: 'local-design-studio',
+            title: 'Institute of Design Studios',
+            caption: 'Product, Interaction, and Interdisciplinary Design workspaces at JKLU.',
+            url: 'assets/design-studio.webp',
+            thumbnail_url: 'assets/design-studio.webp',
+            fallback_url: 'assets/aic-makerspace.webp',
+            source_page: 'https://jklu.edu.in/academics/institute-of-design/',
+            source_label: 'Institute of Design',
+            category: 'design',
+            attribution: 'Official JKLU Campus',
+            is_verified: true,
+            is_illustrative: false
+          }
+        ],
+        clubs: [
+          {
+            id: 'local-student-clubs',
+            title: 'JKLU Student Clubs & Societies',
+            caption: 'Technical, robotics, drama, music, dance, and innovation clubs on campus.',
+            url: 'assets/student-clubs.webp',
+            thumbnail_url: 'assets/student-clubs.webp',
+            fallback_url: 'assets/life-jaipur.webp',
+            source_page: 'https://jklu.edu.in/life-at-jklu/clubs-and-societies/',
+            source_label: 'Clubs & Societies',
+            category: 'clubs',
+            attribution: 'Official JKLU Campus',
+            is_verified: true,
+            is_illustrative: false
+          }
+        ],
+        dining: [
+          {
+            id: 'local-campus-dining',
+            title: 'JKLU Campus Dining & Student Life',
+            caption: 'Central dining mess, cafeteria, and student hangout spaces on campus.',
+            url: 'assets/life-jaipur.webp',
+            thumbnail_url: 'assets/life-jaipur.webp',
+            fallback_url: 'assets/campus-bg.webp',
+            source_page: 'https://jklu.edu.in/life-at-jklu/',
+            source_label: 'Campus Life',
+            category: 'hostels_facilities',
+            attribution: 'Official JKLU Campus',
+            is_verified: true,
+            is_illustrative: false
+          }
+        ]
+      };
+      const pickLocalGallery = (topicKey) => {
+        const k = (topicKey || 'campus').toLowerCase();
+        if (k.includes('hostel') || k.includes('accommodation')) return LOCAL_CAMPUS_GALLERY.hostel;
+        if (k.includes('library') || k.includes('lrc')) return LOCAL_CAMPUS_GALLERY.library;
+        if (k.includes('sabrang') || k.includes('fest')) return LOCAL_CAMPUS_GALLERY.sabrang;
+        if (k.includes('sport') || k.includes('spardha') || k.includes('ground') || k.includes('gym') || k.includes('cricket') || k.includes('football') || k.includes('basketball') || k.includes('badminton')) return LOCAL_CAMPUS_GALLERY.sports;
+        if (k.includes('lab') || k.includes('maker') || k.includes('aic')) return LOCAL_CAMPUS_GALLERY.lab;
+        if (k.includes('design')) return LOCAL_CAMPUS_GALLERY.design;
+        if (k.includes('club') || k.includes('societ') || k.includes('parichay') || k.includes('aarambh')) return LOCAL_CAMPUS_GALLERY.clubs;
+        if (k.includes('mess') || k.includes('canteen') || k.includes('cafeteria') || k.includes('dining') || k.includes('food')) return LOCAL_CAMPUS_GALLERY.dining;
+        return LOCAL_CAMPUS_GALLERY.campus;
+      };
 
       // 4. Parallel high-speed retrieval from Supabase PostgreSQL with independent KB & Image caching
       let kbRecords = [];
@@ -1496,7 +1731,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
                       break;
                     }
                   }
-                } catch (e) {}
+                } catch (e) { }
               }
 
               // Step B: Try Hybrid RRF vector+FTS search (match_campus_chunks)
@@ -1528,7 +1763,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
                     this._hybridRagChecked = true;
                     this._hybridRagAvailable = false;
                   }
-                } catch (ragErr) {}
+                } catch (ragErr) { }
               }
 
               // Step C: Guaranteed safe fallback to existing keyword RPC (search_campus_knowledge)
@@ -1542,6 +1777,9 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
               return fbRes.ok ? fbRes.json() : [];
             };
 
+            const isDiningTopicQuery = ['mess', 'canteen', 'cafeteria', 'food court', 'dining'].includes(activeTopic || '');
+            const imgQueryText = isDiningTopicQuery ? 'eateries' : queryText;
+
             if (needImgFetch) apiCallCount++;
             const [kbResult, imgResult] = await Promise.all([
               needKbFetch ? fetchHybridKnowledge().catch(() => []) : Promise.resolve(kbRecords),
@@ -1549,7 +1787,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
               needImgFetch ? fetch(`${supabaseUrl}/rest/v1/rpc/search_campus_images`, {
                 method: 'POST',
                 headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ query_text: queryText, match_limit: 6 }),
+                body: JSON.stringify({ query_text: imgQueryText, match_limit: 6 }),
                 signal: this.createTimeoutSignal(2500)
               }).then(r => r.ok ? r.json() : []).catch(() => []) : Promise.resolve(imgRecords)
             ]);
@@ -1572,15 +1810,33 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       if (!resolvedFacultyLocally && shouldSearchImages && imgRecords.length > 0) {
         const seenUrls = new Set();
         const seenFilenames = new Set();
+        const topicFallbackAssets = pickLocalGallery(activeTopic || queryText);
+        const fallbackAssetUrl = topicFallbackAssets[0]?.url || 'assets/campus-bg.webp';
+        const isDiningTopic = ['mess', 'canteen', 'cafeteria', 'food court', 'dining'].includes(activeTopic || '');
         const uniqueImgRecords = imgRecords.filter(r => {
           if (!r || !r.url) return false;
+          const idLower = (r.id || '').toLowerCase();
+          const catLower = (r.category || '').toLowerCase();
+          // Guard against false keyword collisions (e.g. "mess" matching "chancellor-message" or "mac-labs")
+          if (catLower === 'leadership' || idLower.includes('chancellor-message')) {
+            return false;
+          }
+          if (isDiningTopic) {
+            const hay = `${idLower} ${(r.title || '').toLowerCase()} ${(r.caption || '').toLowerCase()}`;
+            if (!/\b(?:mess|eater|dining|canteen|cafeteria|food)\b|eateries/i.test(hay)) {
+              return false;
+            }
+          }
           const u = r.url.toLowerCase().trim();
           const fname = u.split('?')[0].split('/').pop();
           if (seenUrls.has(u) || (fname && seenFilenames.has(fname))) return false;
           seenUrls.add(u);
           if (fname) seenFilenames.add(fname);
           return true;
-        });
+        }).map(r => ({
+          ...r,
+          fallback_url: r.fallback_url || fallbackAssetUrl
+        }));
 
         if (activeTopic) {
           const facilityImgs = uniqueImgRecords.filter(r => r.category !== 'faculty' && !(r.id && r.id.startsWith('faculty-')));
@@ -1588,8 +1844,13 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         } else if (isExplicitVisualRequest) {
           // For general non-faculty visual queries, avoid mistakenly showing random faculty portraits unless relevant
           const nonFacultyImgs = uniqueImgRecords.filter(r => r.category !== 'faculty' && !(r.id && r.id.startsWith('faculty-')));
-          responseImages = nonFacultyImgs.length > 0 ? nonFacultyImgs.slice(0, 3) : uniqueImgRecords.slice(0, 3);
+          responseImages = nonFacultyImgs.length > 0 ? nonFacultyImgs.slice(0, 4) : uniqueImgRecords.slice(0, 3);
         }
+      }
+
+      // Guaranteed local verified asset gallery fallback if Supabase returned 0 usable images for a visual campus query
+      if (!resolvedFacultyLocally && shouldSearchImages && !isUnlistedTeacherVisual && responseImages.length === 0) {
+        responseImages = pickLocalGallery(activeTopic || queryText).slice(0, 4);
       }
 
       // 6. Construct Grounded Knowledge Context for Gemini
@@ -1612,7 +1873,7 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         complaintNotice = '\n\n### USER FEEDBACK REGARDING UNWANTED IMAGE:\n- The user is reporting an unwanted picture. Acknowledge politely that the interface automated search matched a keyword previously. Clarify accurate context and do NOT claim any picture is displayed.';
       }
 
-      const looksHinglish = /\b(?:kya|hai|hain|hun|hoon|kaise|kaisa|kaisi|batao|bata|dikhao|dikha|aur|mera|meri|mere|apna|aap|tum|bhai|yaar|kal|aaj|kab|kaha|kahan|kyu|kyun|nahi|nhi|haan|han|chahiye|karo|kr|krr|krna|krne|hona|hogi|hoga|baare|bare|mein|se|ko|ke|ki|ka|prr|vala|wali|wale)\b/i.test(userMessage);
+      const looksHinglish = /\b(?:kya|hai|hain|ho|hun|hoon|kaise|kaisa|kaisi|batao|bata|dikhao|dikha|aur|or|mera|meri|mere|apna|aap|tum|bhai|yaar|kal|aaj|kab|kaha|kahan|kyu|kyun|nahi|nhi|haan|han|chahiye|karo|kr|krr|krna|krne|hona|hogi|hoga|baare|bare|mein|me|se|ko|ke|ki|ka|prr|par|vala|wali|wale)\b/i.test(userMessage);
       const languageDirective = looksHinglish
         ? 'The student wrote in Hinglish/Hindi. Reply in natural, conversational modern Hinglish (matching their script/tone).'
         : 'The student wrote in English. Reply STRICTLY in natural, fluent English ONLY (do NOT mix Hindi/Hinglish words like "ke baare mein", "aapke", "yeh rahi", or "suno").';
@@ -1622,8 +1883,8 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
         ? `\n\n### VISUAL CARDS ATTACHED:\n- Verified photo card(s) for **${visualLabel}** are ALREADY attached and displayed directly beneath your message bubble!\n- Briefly confirm this in a natural sentence matching the user's language (e.g. English: "Here is the verified photograph below." / Hinglish: "Yeh rahi photo neeche card mein.").\n- STRICT BAN: NEVER output JSON, NEVER write {"card_type": ...}, NEVER print image URLs, and NEVER say "I cannot display images"!`
         : '';
 
-      const facultyNote = (responseImages.length > 0 && isFacultyInquiry && activeFaculty) 
-        ? `\n- Note: ${activeFaculty.canonical}'s official verified photograph is displayed in the card below.` 
+      const facultyNote = (responseImages.length > 0 && isFacultyInquiry && activeFaculty)
+        ? `\n- Note: ${activeFaculty.canonical}'s official verified photograph is displayed in the card below.`
         : '';
 
       // Real-time temporal context (India / Jaipur Standard Time)
@@ -1684,6 +1945,8 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
       const studentSection = (student?.section || 'Section C').trim();
       const studentYear = (student?.year || '1st Year (Fresher)').trim();
       const studentRoll = (student?.rollNo || '2026BTECH042').trim();
+      const secMatch = userMessage.match(/\b(?:section|sec)\s*[-:]?\s*([a-j])\b/i);
+      const targetTimetableSection = secMatch ? `Section ${secMatch[1].toUpperCase()}` : studentSection;
 
       function formatDayScheduleText(day, targetSection) {
         if (typeof TIMETABLE_BY_DAY === 'undefined' || !TIMETABLE_BY_DAY) return '';
@@ -1721,12 +1984,12 @@ X[k] = \\sum_{n=0}^{N-1} x[n] \\cdot e^{-j 2\\pi k n / N}
 - Event Description: ${e.description}
 - MANDATORY INSTRUCTION IF USER ASKS ABOUT "KAL" / TOMORROW / SCHEDULE / TIMETABLE:
   1. Direct Truthful Answer: State clearly that tomorrow (${tomorrowDateStr}) is **${e.title}** at JKLU!
-  2. ${e.classesSuspended ? `Explicitly inform ${studentName} that **regular classes and labs are strictly suspended** (${studentSection} has no regular classes tomorrow due to ${e.title}).` : `Regular classes remain in session unless specifically notified.`}
-  3. ${e.classesSuspended ? `STRICT NEGATIVE CONSTRAINT: DO NOT recite the regular ${tomorrowDayName} class timetable when asked about tomorrow's schedule, since regular classes DO NOT take place during ${e.title}.` : `Share ${studentSection}'s schedule for ${tomorrowDayName}.`}`).join('\n\n');
+  2. ${e.classesSuspended ? `Explicitly inform ${studentName} that **regular classes and labs are strictly suspended** (${targetTimetableSection} has no regular classes tomorrow due to ${e.title}).` : `Regular classes remain in session unless specifically notified.`}
+  3. ${e.classesSuspended ? `STRICT NEGATIVE CONSTRAINT: DO NOT recite the regular ${tomorrowDayName} class timetable when asked about tomorrow's schedule, since regular classes DO NOT take place during ${e.title}.` : `Share ${targetTimetableSection}'s schedule for ${tomorrowDayName}.`}`).join('\n\n');
         } else if (tomorrowDayName === 'Saturday' || tomorrowDayName === 'Sunday') {
           tomorrowEventAlert = `- Tomorrow (${tomorrowDateStr}, ${tomorrowDayName}) is a Weekend — no regular lectures or labs are scheduled.`;
         } else {
-          tomorrowEventAlert = `- Tomorrow (${tomorrowDateStr}, ${tomorrowDayName}) is a standard instructional weekday for ${studentSection}.`;
+          tomorrowEventAlert = `- Tomorrow (${tomorrowDateStr}, ${tomorrowDayName}) is a standard instructional weekday for ${targetTimetableSection}.`;
         }
 
         const fullCalendarList = ACADEMIC_CALENDAR_EVENTS.map(ev => {
@@ -1747,14 +2010,14 @@ ${fullCalendarList}
 - When asked "what is today's date", "which day is today", or "aaj ki date/din", state ${currentDateStr}.
 - When asked "which teacher has today's class", "who is taking classes today", or today's schedule:
   - Check **TODAY'S OFFICIAL EVENT** above first! If classes are suspended today (e.g., End-Term Exams, Holiday, Convocation, Vacation) or today is ${currentDayName} (Saturday/Sunday), state that clearly instead of telling them to attend regular lectures.
-  - Otherwise, clearly detail which teachers and subjects have classes scheduled today for ${studentSection} first!
+  - Otherwise, clearly detail which teachers and subjects have classes scheduled today for ${targetTimetableSection} first!
 
-#### Standard First Semester Timetable for ${studentName} (${studentSection}) (applies ONLY on regular instructional days when no exam/holiday/event suspends classes):
-- **Monday:** ${formatDayScheduleText('Monday', studentSection)}
-- **Tuesday:** ${formatDayScheduleText('Tuesday', studentSection)}
-- **Wednesday:** ${formatDayScheduleText('Wednesday', studentSection)}
-- **Thursday:** ${formatDayScheduleText('Thursday', studentSection)}
-- **Friday:** ${formatDayScheduleText('Friday', studentSection)}`;
+#### Standard First Semester Timetable for ${targetTimetableSection} (applies ONLY on regular instructional days when no exam/holiday/event suspends classes):
+- **Monday:** ${formatDayScheduleText('Monday', targetTimetableSection)}
+- **Tuesday:** ${formatDayScheduleText('Tuesday', targetTimetableSection)}
+- **Wednesday:** ${formatDayScheduleText('Wednesday', targetTimetableSection)}
+- **Thursday:** ${formatDayScheduleText('Thursday', targetTimetableSection)}
+- **Friday:** ${formatDayScheduleText('Friday', targetTimetableSection)}`;
       }
 
       const tomorrowSummaryInstruction = tomorrowEvents.length > 0
@@ -1897,7 +2160,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
             if (window.soundEngine && window.soundEngine.playMessageReceived) {
               window.soundEngine.playMessageReceived();
             }
-          } catch (soundErr) {}
+          } catch (soundErr) { }
         }
         fullResponse += chunkText;
 
@@ -1963,7 +2226,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
 
             while (true) {
               if (this.abortStreaming) {
-                try { await reader.cancel(); } catch (e) {}
+                try { await reader.cancel(); } catch (e) { }
                 break;
               }
               const { done, value } = await readNextWithIdleTimeout();
@@ -1985,7 +2248,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
                       attemptText += partText;
                       handleIncomingChunk(partText);
                     }
-                  } catch (parseErr) {}
+                  } catch (parseErr) { }
                 }
               }
             }
@@ -1996,7 +2259,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
           return { ok: false, status: geminiRes.status };
         } catch (err) {
           if (reader) {
-            try { await reader.cancel(); } catch (e) {}
+            try { await reader.cancel(); } catch (e) { }
           }
           throw err;
         } finally {
@@ -2101,7 +2364,7 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       }
 
       if (!streamSuccess && !this.abortStreaming && fullResponse.trim().length === 0) {
-        fullResponse = "I'm having trouble connecting to the campus network right now. Please check your internet connection and try again!";
+        row.setAttribute('data-retry-error', 'true');
         if (typingWrap) typingWrap.remove();
         if (streamTextSpan) {
           streamTextSpan.style.display = 'inline';
@@ -2115,6 +2378,13 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
           if (retryBtn) {
             retryBtn.addEventListener('click', () => this.retryLastMessage());
           }
+        }
+      } else if (!streamSuccess && this.abortStreaming && fullResponse.trim().length === 0) {
+        row.setAttribute('data-retry-error', 'true');
+        if (typingWrap) typingWrap.remove();
+        if (streamTextSpan) {
+          streamTextSpan.style.display = 'inline';
+          streamTextSpan.innerHTML = `<p style="color:var(--text-muted); font-style:italic;">Response stopped.</p>`;
         }
       }
 
@@ -2221,10 +2491,10 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
       }
       console.log(`[PERF] TTFT: ${timeToFirstToken || totalGenTime}ms | Total: ${totalGenTime}ms | API Calls: ${apiCallCount} | Model: ${activeModelName} | Key #${activeKeySlot} | History: ${contents.length} turns`);
 
-      // Save to chat state
+      // Save real/partial response to the owning chat thread (skip empty aborted or error-card placeholders)
       try {
-        if (this.chats[this.currentChatId]) {
-          this.chats[this.currentChatId].messages.push({
+        if (fullResponse.trim().length > 0 && (streamSuccess || this.abortStreaming) && this.chats[targetChatId]) {
+          this.chats[targetChatId].messages.push({
             role: 'assistant',
             content: fullResponse,
             images: responseImages.length > 0 ? responseImages : undefined,
@@ -2234,6 +2504,9 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
         }
       } catch (stateErr) {
         console.warn('Could not save message state:', stateErr);
+      }
+      if (targetChatId !== this.currentChatId && row && row.parentNode) {
+        row.remove();
       }
 
     } catch (unexpectedErr) {
@@ -2263,9 +2536,14 @@ CRITICAL PERSONALIZATION INSTRUCTIONS:
     if (this.isStreaming || this.isRequestPending) return;
     const thread = this.chats[this.currentChatId];
     if (!thread || !thread.messages || thread.messages.length === 0) return;
+    if (this.messagesStream && this.messagesStream.querySelectorAll) {
+      this.messagesStream.querySelectorAll('[data-retry-error="true"]').forEach(el => {
+        if (el.remove) el.remove();
+      });
+    }
     const lastUserMsg = [...thread.messages].reverse().find(m => m.role === 'user');
     if (lastUserMsg && lastUserMsg.content) {
-      this.generateResponse(lastUserMsg.content, null);
+      this.generateResponse(lastUserMsg.content, lastUserMsg.attachment || null);
     }
   }
 

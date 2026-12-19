@@ -53,8 +53,10 @@ class OpeningAnimationManager {
     // Playback state
     this.isTransitioning = false;
     this.hasCompleted = false;
+    this.isOnboardingActive = false;
     this.typeTimeouts = [];
     this.continuousAnimTimer = null;
+    this.transitionCleanupTimer = null;
 
     // Mouse parallax
     this.mouse = { x: window.innerWidth / 2, y: window.innerHeight / 2, targetX: 0, targetY: 0 };
@@ -265,7 +267,12 @@ class OpeningAnimationManager {
     window.addEventListener('keydown', (e) => {
       if (this.hasCompleted || this.isTransitioning) return;
 
+      const targetTag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+      const isFormControl = targetTag === 'INPUT' || targetTag === 'TEXTAREA' || targetTag === 'SELECT' || (e.target && e.target.isContentEditable);
+
       if (e.key === 'Enter') {
+        // Avoid hijacking Enter while user is choosing an option inside a native <select> dropdown
+        if (targetTag === 'SELECT') return;
         // Zero-Latency Immediate Entering Sound
         if (window.soundEngine) {
           window.soundEngine.playEnterSound();
@@ -287,7 +294,7 @@ class OpeningAnimationManager {
           this.unlockAudio();
           this.showStudentOnboarding();
         }
-      } else if (e.key.toLowerCase() === 'm') {
+      } else if (e.key.toLowerCase() === 'm' && !isFormControl && !this.isOnboardingOpen()) {
         e.preventDefault();
         this.toggleSound();
       }
@@ -530,6 +537,10 @@ class OpeningAnimationManager {
       clearTimeout(this.continuousAnimTimer);
       this.continuousAnimTimer = null;
     }
+    if (this.transitionCleanupTimer) {
+      clearTimeout(this.transitionCleanupTimer);
+      this.transitionCleanupTimer = null;
+    }
   }
 
   // Seamless cinematic warp into the main chat page (ONLY triggered by user pressing Enter or clicking)
@@ -537,7 +548,12 @@ class OpeningAnimationManager {
     if (this.isTransitioning) return;
     this.isTransitioning = true;
     this.hasCompleted = true;
+    this.isOnboardingActive = false;
     this.clearTimeouts();
+
+    if (this.onboardingStage) {
+      this.onboardingStage.style.display = 'none';
+    }
 
     // Remember user entry
     try {
@@ -557,7 +573,6 @@ class OpeningAnimationManager {
 
     // 1. Opening screen blurs, expands slightly and dissolves
     this.screen.classList.add('transitioning');
-    this.screen.classList.add('transitioning');
 
     // 2. Main interface glides into focus
     if (this.appContainer) {
@@ -565,7 +580,8 @@ class OpeningAnimationManager {
     }
 
     // 3. Complete transition cleanup
-    setTimeout(() => {
+    this.transitionCleanupTimer = setTimeout(() => {
+      this.transitionCleanupTimer = null;
       this.screen.classList.add('opening-hidden', 'welcome-hidden');
       document.body.classList.remove('intro-active', 'welcome-active');
 
@@ -720,7 +736,21 @@ class OpeningAnimationManager {
   replay() {
     this.isTransitioning = false;
     this.hasCompleted = false;
+    this.isOnboardingActive = false;
     this.clearTimeouts();
+
+    if (this.onboardingStage) {
+      this.onboardingStage.style.display = 'none';
+    }
+    if (this.contentStage) {
+      this.contentStage.style.display = '';
+      this.contentStage.style.opacity = '';
+      this.contentStage.style.transform = '';
+      this.contentStage.style.transition = '';
+    }
+    if (this.enterHint) {
+      this.enterHint.style.display = '';
+    }
 
     this.screen.classList.remove('opening-hidden', 'welcome-hidden', 'transitioning');
     if (this.appContainer) {
